@@ -113,6 +113,7 @@ en cherchant les tests qui devraient exister. Le détail est case par case dans
 | 14 | *retiré* | Recrutement et dialogues | — | Spécification retirée ; la personnalité des survivants n'est plus un concept du projet. |
 | 15 | **P2 — Haute** | Instructions tactiques en langage naturel | [15-instructions-tactiques.md](./15-instructions-tactiques.md) | « Avant d'entrer dans un bâtiment, regroupez-vous » change le domaine de planification ; et là où elle rend la mission impossible, elle est refusée avant application, avec sa raison. |
 | 16 | **P2 — Haute** | Missions aléatoires et récompenses | [16-missions-aleatoires-et-recompenses.md](./16-missions-aleatoires-et-recompenses.md) | Trois offres déterministes proposent des objectifs de zombies, de récupération ou de ressources, avec leurs récompenses exactes affichées avant le départ. |
+| 17 | **P3 — Moyenne** | Juge de traduction | [17-juge-de-traduction.md](./17-juge-de-traduction.md) | « Équipez une arme avant d'attaquer » n'est plus rendue en `require_before(equipped(objective), AttackWithWeapon)`, et l'évaluation chiffre ce que le juge coûte en faux veto et en latence. Extension du 15, côté `service/` seul, à faire après lui ; spécifié, pas commencé. |
 
 ### Justification des priorités
 
