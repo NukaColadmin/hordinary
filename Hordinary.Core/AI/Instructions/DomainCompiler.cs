@@ -4,6 +4,19 @@ using Hordinary.AI.Planning.Pddl;
 
 namespace Hordinary.AI.Instructions;
 
+/// <summary>Ce que <c>require_after</c> devient une fois compile (<see cref="DomainCompiler.ReadAfter"/>).</summary>
+public enum AfterReading
+{
+    /// <summary>Chaque action visee etablit deja le fait : la contrainte ne change rien.</summary>
+    AlreadyEstablished,
+
+    /// <summary>Une action visee ne touche pas au fait : il devient sa precondition, donc doit etre vrai avant.</summary>
+    Precondition,
+
+    /// <summary>Une action visee retire le fait : la contrainte est refusee.</summary>
+    Impossible,
+}
+
 /// <summary>
 /// Ce que le compilateur doit savoir du monde pour juger une contrainte — et rien de plus. Le reste
 /// de sa besogne est une fonction pure du domaine et des contraintes.
@@ -339,6 +352,32 @@ public static class DomainCompiler
         }
 
         return pending.Count == 0 ? actions : Restrict(constraint, actions, pending, required, warnings);
+    }
+
+    /// <summary>
+    /// Ce que <c>require_after</c> deviendra sur ce domaine, lu par la meme regle que
+    /// <see cref="After"/> : c'est ce que la reformulation montre au joueur avant <b>Appliquer</b>
+    /// (revue du livrable 18). « Apres avoir pu attaquer, il faudra rendre vrai : arme » laissait
+    /// croire qu'on aurait le temps de s'armer ensuite ; le compilateur l'exige a l'instant meme ou
+    /// l'action se termine, donc des sa precondition si elle ne l'etablit pas.
+    /// </summary>
+    public static AfterReading ReadAfter(TacticalConstraint constraint, PddlDomain domain)
+    {
+        ArgumentNullException.ThrowIfNull(constraint);
+        ArgumentNullException.ThrowIfNull(domain);
+        if (constraint.Form != ConstraintForm.RequireAfter || constraint.Target is null || constraint.Predicate is null)
+            throw new ArgumentException("Seule une contrainte require_after se lit ainsi.", nameof(constraint));
+
+        bool pending = false;
+
+        foreach (var member in ActionFamilies.Members(domain, constraint.Target))
+        {
+            if (Establishes(member, constraint.Predicate)) continue;
+            if (Deletes(member, constraint.Predicate)) return AfterReading.Impossible;
+            pending = true;
+        }
+
+        return pending ? AfterReading.Precondition : AfterReading.AlreadyEstablished;
     }
 
     // --- forbid -------------------------------------------------------------------------------

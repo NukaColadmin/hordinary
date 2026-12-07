@@ -32,13 +32,13 @@ public sealed record InstructionEntry(
 {
     public override string ToString()
         => Accepted
-            ? $"[ok] {Utterance} → {Constraint}"
-            : $"[refus:{Gate}] {Utterance} — {Reason}";
+            ? "[ok]"
+            : $"[refus:{Gate}]";
 }
 
 /// <summary>
-/// Le journal des instructions. Il garde les refus autant que les acceptations, avec leur raison et
-/// le portillon qui les a produits : un systeme qui n'affiche que ses succes ne prouve rien.
+/// L'historique en memoire garde les details pour le bilan affiche. Son rendu textuel ne conserve
+/// que le verdict et le portillon afin de pouvoir etre ecrit au journal.
 /// </summary>
 public sealed class InstructionLog
 {

@@ -74,8 +74,8 @@ public static class MissionDomainFile
     }
 
     /// <summary>
-    /// Les phrases du joueur en tete de fichier. Elles ne servent a aucun outil — c'est un commentaire
-    /// Lisp — et c'est justement pour ca qu'elles sont la : le fichier doit pouvoir s'ouvrir seul.
+    /// Les contraintes en tete de fichier permettent de relire la compilation sans conserver
+    /// la phrase libre du joueur sur disque.
     /// </summary>
     private static string Header(IReadOnlyList<TacticalConstraint> constraints)
     {
@@ -87,10 +87,7 @@ public static class MissionDomainFile
         };
 
         foreach (var constraint in constraints)
-        {
-            lines.Add($"; {constraint.Utterance ?? constraint.Text}");
-            if (constraint.Utterance is not null) lines.Add($";   → {constraint.Text}");
-        }
+            lines.Add($"; {constraint.Text}");
 
         lines.Add(string.Empty);
 

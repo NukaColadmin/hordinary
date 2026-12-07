@@ -1,7 +1,8 @@
 # Service d'instructions tactiques
 
 Traduit une phrase de joueur en **contrainte formelle** de la grammaire fermée du
-[livrable 15](../Specs/15-instructions-tactiques.md).
+[livrable 15](../Specs/15-instructions-tactiques.md), durci par le
+[livrable 18](../Specs/18-durcissement-llm-owasp-2026.md).
 
 > « Avant d'entrer dans un bâtiment, regroupez-vous. »
 > → `require_before(at(agent, group), enter:building)`
@@ -126,7 +127,9 @@ Tous par variable d'environnement, tous avec un défaut utilisable :
 | `HORDINARY_TEMPERATURE` | `0.0` | |
 | `HORDINARY_REASONING` | `off` | coupe la réflexion. **Vide** = réglage d'usine du modèle |
 | `HORDINARY_SELF_CHECK_RETRIES` | `1` | une reprise, puis abandon |
-| `HORDINARY_TIMEOUT_S` | `20` | |
+| `HORDINARY_TIMEOUT_S` | `20` | borne de transport par appel, réduite au temps restant |
+| `HORDINARY_DEADLINE_S` | `8` | échéance serveur depuis la réception HTTP |
+| `HORDINARY_RESERVE_USD_PER_CALL` | `0.01` | réserve locale d'un appel au coût indéterminé |
 
 **`HORDINARY_REASONING` est livré à `off`, et ce n'est pas une préférence.** Le modèle livré sait
 raisonner, et le p95 de 2 771 ms qui a décidé de son choix a été mesuré **sans réflexion**. Livrer le
@@ -153,11 +156,16 @@ minimum, partagé avec le jeu via `HORDINARY_SERVICE_TOKEN`. Générer le jeton 
 le service et Godot depuis cet environnement ; transmettre aussi `-e HORDINARY_SERVICE_TOKEN`
 avec `docker run`. Compose transmet déjà cette variable. Sans jeton, le service facturé reste fermé.
 
-Les compteurs sont par processus : dix requêtes/minute, une traduction simultanée, cent appels
-fournisseur, sortie de 512 tokens maximum. Le seuil en dollars porte sur les coûts reçus après
-appel ; une facturation inconnue bloque les appels suivants. Un redémarrage remet les compteurs
-à zéro. Fixer une limite financière côté fournisseur. Le détail, les tests et les limites de
-l'injection de prompt sont dans [`docs/securite.md`](../docs/securite.md).
+Les compteurs sont par processus. Dix requêtes par minute, une traduction simultanée, cent appels
+fournisseur et une sortie demandée de 512 tokens maximum. Une facturation inconnue garde sa réserve
+locale et suspend les appels suivants. Comme un redémarrage remet ces compteurs à zéro, le démarrage
+avec une clé exige un plafond propre à cette clé. Le service vérifie `data.limit` via
+`GET /api/v1/key`. Une clé sans plafond vérifiable provoque un échec au démarrage.
+[Contrat OpenRouter](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key)
+
+Le délai du client peut raccourcir l'échéance serveur. Le service vérifie le temps restant avant
+chaque appel et borne la lecture de la réponse du fournisseur. Les journaux de traduction portent
+les codes, tailles et durées. [Sécurité de la démonstration](../docs/securite.md)
 
 ## Le graphe de traduction
 
@@ -171,7 +179,7 @@ normalize → context → generate → self_check → project
 |---|---|
 | `normalize` | espaces réduits, casse effacée, coupe à `max_chars`, langue détectée |
 | `context` | rend le digest du domaine en bloc de vocabulaire |
-| `generate` | appel LangChain, sortie structurée demandée au fournisseur |
+| `generate` | appel HTTPS à OpenRouter, sortie JSON demandée, échéance et lecture bornées |
 | `self_check` | revalide la sortie contre le digest ; une reprise **avec la raison**, puis abandon |
 | `project` | une contrainte, ou un refus motivé. La seule sortie du graphe |
 
@@ -208,7 +216,7 @@ elle est traitée comme une **ablation à publier**, pas comme un acquis (voir c
 
 ```bash
 cd service
-python -m pytest tests/ -q          # 89 tests, ~0,5 s
+python -m pytest tests/ -q
 ```
 
 Aucun n'ouvre de connexion et aucun ne demande de clé : le fournisseur est un `ScriptedProvider` à qui
@@ -287,8 +295,13 @@ tableau. Elle a déjà tué un passage entièrement réussi.
 {
   "utterance": "Avant d'entrer dans un batiment, regroupez-vous",
   "seed": 20260915,
-  "domain_digest": { "domain_hash": "sha256:…", "predicates": [ … ], "objects": [ … ] },
-  "max_chars": 200
+  "contract_version": "hordinary-instruction/2",
+  "request_id": "d25a177f41b3023d",
+  "vocabulary_hash": "sha256:…",
+  "max_chars": 200,
+  "deadline_ms": 7900,
+  "expires_at_ms": 1796299207900,   // instant Unix ; compte l'attente avant l'admission
+  "context": { "objects": [], "active_constraints": [] }
 }
 
 // 200 OK — accepté
@@ -296,44 +309,35 @@ tableau. Elle a déjà tué un passage entièrement réussi.
   "status": "constraint",
   "constraint": { "form": "require_before", "predicate": "at(agent, group)",
                   "action_class": "enter:building", "factor": null },
-  "rationale": "regroupement exige avant tout deplacement vers un lieu de type batiment",
   "model": "deepseek/deepseek-v4.1-flash",
   "latency_ms": 1240,
   "tokens": { "prompt": 890, "completion": 64 },
-  "cost_usd": 0.0012
+  "cost_usd": 0.0012,
+  "policy_id": "pol-0123456789abcdef",
+  "judge": "off"
 }
 
 // 200 OK — refusé par le service lui-même
 {
   "status": "rejected",
   "reason": "preference_not_constraint",
-  "message": "« priorite aux blesses » exprime une preference d'objectif, pas une regle de plan"
+  "message": "Cette consigne exprime une intention generale sans nommer d'action du jeu : elle ne devient pas une regle de plan.",
+  "cost_usd": 0.0,
+  "policy_id": "pol-0123456789abcdef",
+  "judge": "off"
 }
 ```
 
-Trois écarts au contrat de la spécification, tous nécessaires et documentés :
-
-* **`domain_digest.objects`** — le portillon 1 refuse tout objet qu'il ne connaît pas, et l'exemple
-  canonique du livrable cite `group`, qui est un repère de `config/planner_domain.json` et non un type
-  ni une catégorie de lieu. Sans cette liste, le modèle devait deviner un vocabulaire dont la
-  grammaire exige pourtant l'exactitude ;
-* **`constraint.factor`** — sans lui, `penalize(A, k)` était intraduisible : « évitez de forcer les
-  portes » n'a pas de sens sans un `k`. Les bornes restent celles du jeu
-  (`instructions.min_penalty` / `max_penalty`), donc le laisser libre ici ne libère rien ;
-* **`domain_digest.glossary`** — le sens de chaque symbole, dans les mots d'un joueur, pris dans la
-  section `glossary` de `config/planner_domain.json`. Le nom et le type disent où un symbole se met,
-  pas ce qu'il désigne : sans lui, « Soignez les blessés avant d'entrer » — le libellé même d'une
-  consigne pré-écrite — était refusée faute de rien qui la relie à `band_tended`. Le champ est un
-  **ajout** : absent, le digest se lit comme avant, et le nœud `context` rend la mise en page des
-  passages publiés.
-
-Le service ne renvoie jamais autre chose que ces deux formes. Un test le vérifie grossièrement
-(`test_le_contrat_de_sortie_ne_porte_jamais_de_pddl`), exprès : il attrape le jour où quelqu'un
-voudra « juste renvoyer le domaine compilé pour déboguer ».
+L'empreinte d'exemple représente celle de `app/domain/vocabulary.json`, généré par les tests .NET.
+Le service utilise le glossaire emballé avec ce fichier. Il refuse une version incompatible,
+les champs imprévus et les objets ou contraintes actifs étrangers à la grammaire. Le code de
+refus détermine le libellé affiché dans le jeu. `/health` renvoie `policy_id` pour identifier
+la politique effective. La confirmation reste requise pour une proposition en cache.
 
 ## Ce qui reste
 
-* `evals/results.md` — demande une clé OpenRouter et des appels facturés ;
+* [Rapport OWASP avant/après](evals/results.owasp-2026.md) et
+  [parcours de vérification Godot](../tools/e2e/README.md).
 * les dépendances directes sont dans `requirements.in` ; `requirements.txt` est le verrou généré
   par pip-compile, que Dependabot sait mettre à jour. La CI installe les deux fichiers ensemble :
   toute incompatibilité fait échouer l'installation avant les tests et l'audit des vulnérabilités.

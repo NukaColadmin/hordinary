@@ -114,7 +114,8 @@ def test_facturation_inconnue_interrompt_le_corpus_sans_publier_de_taux(monkeypa
     assert report.incomplete_reason
     assert "INCOMPLET" in report.row()
     assert "%" not in report.row()
-    assert len(checkpoints) == 1
+    # Un point de reprise avant le transport, un a la fin du cas.
+    assert len(checkpoints) == 2
 
 
 def test_reglage_de_reprise_effectivement_applique(monkeypatch, tmp_path):
@@ -168,6 +169,36 @@ def test_cli_conserve_le_point_de_reprise_et_arrete_les_tirages(monkeypatch, tmp
     assert manifest["status"] == "incomplete"
     assert manifest["reports"][0]["observations"] == 1
     assert "INCOMPLET" in output.read_text(encoding="utf-8")
+
+
+def test_une_interruption_pendant_le_transport_reste_comptee_et_reservee(monkeypatch, tmp_path):
+    """Revue du livrable 18, P2 : le manifeste reprenait le dernier cas termine.
+
+    Un arret pendant le premier appel donnait zero appel et zero cout indetermine, alors qu'un appel
+    etait parti. Il doit etre compte, indetermine, et garder sa reserve dans le bilan incomplet.
+    """
+    from evals import run as harness
+    from app.settings import Settings
+
+    output = tmp_path / "rapport.md"
+
+    class Provider:
+        def complete(self, *args, **kwargs):
+            manifest = json.loads(output.with_suffix(".manifest.json").read_text())
+            # Le point de reprise contient deja l'appel qui part.
+            assert manifest["calls"] == 1 and manifest["unknown_cost_calls"] == 1
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(harness, "OpenRouterProvider", lambda settings: Provider())
+    monkeypatch.setattr(sys, "argv", ["evals.run", "--model", "essai", "--repeat", "2", "--out", str(output)])
+
+    assert harness.main() == 1
+    manifest = json.loads(output.with_suffix(".manifest.json").read_text())
+    assert manifest["status"] == "incomplete"
+    assert manifest["calls"] == 1
+    assert manifest["unknown_cost_calls"] == 1
+    assert manifest["reserved_usd"] == Settings().reserve_usd_per_call
+    assert manifest["reports"][0]["summary"]["rates"] is None
 
 
 def test_verrou_windows_transitoire_ne_perd_pas_le_rapport(monkeypatch, tmp_path):

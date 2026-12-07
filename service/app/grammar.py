@@ -53,24 +53,23 @@ def parse_atom(fact: str) -> tuple[str, list[str]] | None:
     return name, arguments
 
 
-def check_predicate(fact: str, digest: DomainDigest) -> str | None:
-    """La raison du refus d'un fait, ou `None` s'il est recevable."""
+def _predicate_problem(fact: str, digest: DomainDigest) -> tuple[str, str] | None:
     parsed = parse_atom(fact)
     if parsed is None:
-        return f"« {fact} » n'est pas un fait de la forme predicat(arg, arg)."
+        return "not_a_fact", f"« {fact} » n'est pas un fait de la forme predicat(arg, arg)."
 
     name, arguments = parsed
     declared = digest.predicate(name)
 
     if declared is None:
-        return f"Le predicat « {name} » n'existe pas dans le domaine."
+        return "unknown_predicate", f"Le predicat « {name} » n'existe pas dans le domaine."
 
     if declared.arity != len(arguments):
-        return f"Le predicat « {name} » prend {declared.arity} argument(s), pas {len(arguments)}."
+        return "wrong_arity", f"Le predicat « {name} » prend {declared.arity} argument(s), pas {len(arguments)}."
 
     for position, argument in enumerate(arguments):
         if argument.startswith("?"):
-            return (
+            return "variable_argument", (
                 f"« {fact} » contient la variable « {argument} » : une contrainte nomme des objets, "
                 "jamais des variables."
             )
@@ -78,7 +77,7 @@ def check_predicate(fact: str, digest: DomainDigest) -> str | None:
         actual = digest.type_of(argument)
 
         if actual is None:
-            return f"L'objet « {argument} » n'existe pas dans le domaine."
+            return "unknown_object", f"L'objet « {argument} » n'existe pas dans le domaine."
 
         expected = declared.params[position]
 
@@ -86,7 +85,7 @@ def check_predicate(fact: str, digest: DomainDigest) -> str | None:
             candidates = sorted(
                 obj.name for obj in digest.objects if DomainDigest.type_fits(obj.type, expected)
             )
-            return (
+            return "wrong_type", (
                 f"« {fact} » donne « {argument} », qui est de type {actual}, a une position que "
                 f"« {name} » type {expected}. Objets de type {expected} : "
                 + (", ".join(candidates) or "aucun")
@@ -96,52 +95,120 @@ def check_predicate(fact: str, digest: DomainDigest) -> str | None:
     return None
 
 
-def check_action(target: str, digest: DomainDigest) -> str | None:
-    """La raison du refus d'une cible d'action, ou `None` si elle est recevable."""
+def _action_problem(target: str, digest: DomainDigest) -> tuple[str, str] | None:
     text = (target or "").strip()
 
     if ":" not in text:
         if digest.knows_action(text):
             return None
-        return f"L'action « {text} » n'existe pas dans le domaine."
+        return "unknown_action", f"L'action « {text} » n'existe pas dans le domaine."
 
     family, _, category = text.partition(":")
     family = family.strip().lower()
     category = category.strip().lower()
 
     if family not in FAMILIES:
-        return f"« {family} » n'est pas une classe de schemas. Attendu : {' ou '.join(FAMILIES)}."
+        return "unknown_family", f"« {family} » n'est pas une classe de schemas. Attendu : {' ou '.join(FAMILIES)}."
 
     if not digest.knows_kind(category):
-        return f"« {category} » n'est pas une categorie de lieu du domaine."
+        return "unknown_kind", f"« {category} » n'est pas une categorie de lieu du domaine."
 
     return None
 
 
-def check(constraint: ServiceConstraint, digest: DomainDigest) -> str | None:
-    """La raison du refus d'une contrainte entiere, ou `None` si elle est recevable."""
+def _problem(constraint: ServiceConstraint, digest: DomainDigest) -> tuple[str, str] | None:
     form = constraint.form
+
+    if (
+        (constraint.predicate is not None and form not in NEEDS_PREDICATE)
+        or (constraint.action_class is not None and form not in NEEDS_ACTION)
+        or (constraint.factor is not None and form != "penalize")
+    ):
+        return "malformed_constraint", "La contrainte comporte un champ superflu pour sa forme."
 
     if form in NEEDS_PREDICATE:
         if not constraint.predicate:
-            return f"La forme « {form} » exige un fait."
-        error = check_predicate(constraint.predicate, digest)
-        if error is not None:
-            return error
+            return "missing_fact", f"La forme « {form} » exige un fait."
+        problem = _predicate_problem(constraint.predicate, digest)
+        if problem is not None:
+            return problem
 
     if form in NEEDS_ACTION:
         if not constraint.action_class:
-            return f"La forme « {form} » exige une action ou une classe de schemas."
-        error = check_action(constraint.action_class, digest)
-        if error is not None:
-            return error
+            return "missing_action", f"La forme « {form} » exige une action ou une classe de schemas."
+        problem = _action_problem(constraint.action_class, digest)
+        if problem is not None:
+            return problem
 
     if form == "penalize":
         factor = constraint.factor
         if factor is None or factor <= 0:
-            return "La forme « penalize » exige un multiplicateur de cout strictement positif."
+            return "bad_factor", "La forme « penalize » exige un multiplicateur de cout strictement positif."
 
     return None
+
+
+def check_predicate(fact: str, digest: DomainDigest) -> str | None:
+    """La raison du refus d'un fait, ou `None` s'il est recevable."""
+    problem = _predicate_problem(fact, digest)
+    return None if problem is None else problem[1]
+
+
+def check_action(target: str, digest: DomainDigest) -> str | None:
+    """La raison du refus d'une cible d'action, ou `None` si elle est recevable."""
+    problem = _action_problem(target, digest)
+    return None if problem is None else problem[1]
+
+
+def check(constraint: ServiceConstraint, digest: DomainDigest) -> str | None:
+    """La raison du refus d'une contrainte entiere, ou `None` si elle est recevable.
+
+    Le message cite les symboles fautifs : il sert aux tests et a l'outillage. Il ne part **jamais**
+    au fournisseur — c'est `check_code` qui sert a la reprise.
+    """
+    problem = _problem(constraint, digest)
+    return None if problem is None else problem[1]
+
+
+def check_code(constraint: ServiceConstraint, digest: DomainDigest) -> str | None:
+    """Le code local du refus d'une contrainte, ou `None`. Seul ce code part en reprise."""
+    problem = _problem(constraint, digest)
+    return None if problem is None else problem[0]
+
+
+_FORM = re.compile(r"^\s*(require_before|require_after|forbid|require_always|penalize)\s*\((.*)\)\s*$", re.DOTALL)
+
+
+def parse_text(text: str) -> ServiceConstraint | None:
+    """Relit une contrainte ecrite dans la grammaire fermee — `forbid(BreakWindow)`.
+
+    Sert a valider les contraintes actives que le client annonce (livrable 18) : elles partent dans
+    le prompt, et une « contrainte active » qui serait une phrase libre serait une injection par un
+    autre chemin. `None` si le texte n'est pas l'une des cinq formes.
+    """
+    match = _FORM.match(text or "")
+    if match is None:
+        return None
+
+    form, body = match.group(1), match.group(2).strip()
+
+    try:
+        if form == "forbid":
+            return ServiceConstraint(form=form, action_class=body)
+
+        if form == "require_always":
+            return ServiceConstraint(form=form, predicate=body)
+
+        head, comma, tail = body.rpartition(",")
+        if not comma:
+            return None
+
+        if form == "penalize":
+            return ServiceConstraint(form=form, action_class=head.strip(), factor=float(tail.strip()))
+
+        return ServiceConstraint(form=form, predicate=head.strip(), action_class=tail.strip())
+    except (ValueError, TypeError):
+        return None
 
 
 def canonical_fact(fact: str | None) -> str:

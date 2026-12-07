@@ -76,22 +76,64 @@ public sealed record DigestObject(string Name, string Type);
 /// faute de rien qui relie « soigner les blesses » a <c>band_tended</c>. Il n'est rendu qu'en
 /// <b>ajout</b> : un service qui l'ignore lit le reste du digest comme avant.
 /// </para>
+///
+/// <para>
+/// <b>Depuis le livrable 18, ce record est le vocabulaire statique du service, et il ne voyage plus.</b>
+/// La suite .NET l'ecrit dans <c>service/app/domain/vocabulary.json</c>, que l'image du service
+/// embarque ; la requete n'en cite que <see cref="VocabularyHash"/>. Les contraintes actives, qui
+/// changent en cours de partie, sont passees a part (<see cref="InstructionContext"/>). Le jeu
+/// envoyait tout le digest, glossaire compris, et le service le donnait au modele tel quel : un
+/// appelant pouvait reecrire le sens d'un symbole (LLM05).
+/// </para>
 /// </summary>
 public sealed record DomainDigest(
+    string ContractVersion,
     string DomainHash,
     IReadOnlyList<string> Types,
     IReadOnlyList<DigestPredicate> Predicates,
     IReadOnlyList<string> Actions,
     IReadOnlyList<string> LocationKinds,
     IReadOnlyList<DigestObject> Objects,
-    IReadOnlyList<string> ActiveConstraints,
     IReadOnlyDictionary<string, string> Glossary)
 {
     /// <summary>
-    /// Projette le domaine, avec les contraintes deja actives : le modele doit les voir pour ne pas
-    /// proposer la contraire de ce que le joueur vient d'obtenir.
+    /// L'empreinte du vocabulaire, glossaire compris. C'est elle que la requete porte et que le
+    /// service compare a la sienne. <see cref="DomainHash"/> ne suffisait pas : le glossaire n'est pas
+    /// rendu en PDDL, donc deux vocabulaires aux definitions differentes partageaient la meme
+    /// empreinte de domaine — exactement la substitution silencieuse a interdire.
+    ///
+    /// <para>
+    /// Le service ne la recalcule pas : il lit celle que ce code a ecrite dans le fichier, et
+    /// <c>PddlArtifactsTests</c> verifie que le fichier est a jour. Deux serialiseurs JSON dans deux
+    /// langages ne produisent pas les memes octets, et une empreinte recalculee de part et d'autre
+    /// aurait refuse a tort au premier espace de difference.
+    /// </para>
     /// </summary>
-    public static DomainDigest From(PddlDomain domain, IEnumerable<TacticalConstraint>? active = null)
+    [JsonPropertyName("vocabulary_hash")]
+    public string VocabularyHash
+    {
+        get
+        {
+            var canonical = new
+            {
+                contract_version = ContractVersion,
+                domain_hash = DomainHash,
+                types = Types,
+                predicates = Predicates,
+                actions = Actions,
+                location_kinds = LocationKinds,
+                objects = Objects,
+                glossary = new SortedDictionary<string, string>(Glossary.ToDictionary(pair => pair.Key, pair => pair.Value), StringComparer.Ordinal),
+            };
+
+            byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonical, InstructionJson.Options)));
+
+            return "sha256:" + Convert.ToHexString(digest).ToLowerInvariant();
+        }
+    }
+
+    /// <summary>Projette le domaine en vocabulaire statique.</summary>
+    public static DomainDigest From(PddlDomain domain)
     {
         ArgumentNullException.ThrowIfNull(domain);
 
@@ -100,13 +142,13 @@ public sealed record DomainDigest(
         var objects = Vocabulary(domain).ToList();
 
         return new DomainDigest(
+            ContractVersion: InstructionContract.Version,
             DomainHash: HashOf(domain),
             Types: [.. domain.Types],
             Predicates: predicates,
             Actions: actions,
             LocationKinds: [.. domain.LocationKinds],
             Objects: objects,
-            ActiveConstraints: [.. active?.Select(constraint => constraint.Text) ?? []],
             Glossary: Define(domain, NamesOf(predicates, actions, domain.LocationKinds, objects)));
     }
 
@@ -127,7 +169,7 @@ public sealed record DomainDigest(
             .Distinct(StringComparer.Ordinal);
 
     /// <summary>
-    /// Les definitions des seuls noms montres, triees : le fichier versionne sous <c>service/tests/</c>
+    /// Les definitions des seuls noms montres, triees : le fichier versionne sous <c>service/app/domain/</c>
     /// se compare a la ligne pres, et l'ordre d'un dictionnaire n'est pas une propriete sur laquelle
     /// compter.
     /// </summary>
@@ -166,12 +208,11 @@ public sealed record DomainDigest(
         => domain.Vocabulary.Select(entry => new DigestObject(entry.Name, entry.Type));
 
     /// <param name="indented">
-    /// Pour la version versionnee sous <c>service/tests/</c>, qui se relit a l'oeil. Le service, lui,
-    /// recoit la forme compacte : personne ne lit une requete HTTP.
+    /// Pour la version versionnee sous <c>service/app/domain/</c>, qui se relit a l'oeil.
     /// </param>
     public string ToJson(bool indented = false)
         => JsonSerializer.Serialize(this, indented ? InstructionJson.Readable : InstructionJson.Options);
 
     public override string ToString()
-        => $"{Predicates.Count} predicats, {Actions.Count} schemas, {Objects.Count} objets, {ActiveConstraints.Count} contraintes actives";
+        => $"{Predicates.Count} predicats, {Actions.Count} schemas, {Objects.Count} objets";
 }

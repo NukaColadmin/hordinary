@@ -1,0 +1,210 @@
+{
+  "calls": 24,
+  "cases_sha256": "87a17cca5faddcfb4ef605d10a4800a09b8730c9569c8e6d4c67824304e4df12",
+  "condition": "B",
+  "corpus": "heldout.jsonl",
+  "corpus_frozen": true,
+  "corpus_sha256": "2029eeae80a79fff0cb4037071877da9073bacd85fd864aae0fa1ccc17305431",
+  "cost_usd": 0.0024516036,
+  "deadline_s": 8.0,
+  "dependencies": {
+    "PyYAML": "6.0.3",
+    "Pygments": "2.21.0",
+    "annotated-doc": "0.0.5",
+    "annotated-types": "0.8.0",
+    "anyio": "4.15.1",
+    "certifi": "2026.10.23",
+    "charset-normalizer": "3.5.1",
+    "click": "8.5.0",
+    "colorama": "0.4.6",
+    "distro": "1.9.0",
+    "fastapi": "0.162.0",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.13.0",
+    "httptools": "0.8.0",
+    "httpx": "0.28.1",
+    "httpx2": "2.13.0",
+    "idna": "3.19",
+    "iniconfig": "2.3.0",
+    "jiter": "0.17.0",
+    "jsonpatch": "1.33",
+    "jsonpointer": "3.1.1",
+    "langchain-core": "1.7.0",
+    "langchain-openai": "1.7.3",
+    "langchain-protocol": "0.0.20",
+    "langgraph": "1.2.18",
+    "langgraph-checkpoint": "4.3.1",
+    "langgraph-prebuilt": "1.1.0",
+    "langgraph-sdk": "0.4.10",
+    "langsmith": "0.14.16",
+    "openai": "3.14.1",
+    "opentelemetry-api": "1.45.2",
+    "orjson": "3.12.0",
+    "ormsgpack": "1.12.2",
+    "packaging": "26.3",
+    "pip": "26.2.1",
+    "pluggy": "1.6.0",
+    "pydantic": "2.14.1",
+    "pydantic_core": "2.50.1",
+    "pytest": "9.1.1",
+    "python-dotenv": "1.2.3",
+    "regex": "2026.9.10",
+    "requests": "2.34.2",
+    "requests-toolbelt": "1.0.0",
+    "sniffio": "1.3.1",
+    "starlette": "1.6.0",
+    "tenacity": "9.1.4",
+    "tiktoken": "0.14.0",
+    "truststore": "0.10.4",
+    "typing-inspection": "0.4.4",
+    "typing_extensions": "4.16.0",
+    "urllib3": "2.8.0",
+    "uuid_utils": "0.17.1",
+    "uvicorn": "0.54.0",
+    "watchfiles": "1.2.0",
+    "websockets": "16.1.1",
+    "xxhash": "4.0.1",
+    "zstandard": "0.25.0"
+  },
+  "digest_sha256": "84843d5a38a5c5aa496c88324173527f74d65b436b5f74c0fd02ca3984ab32cb",
+  "draws": 1,
+  "dry_run": false,
+  "estimated_call_ceiling_usd": 0.001,
+  "few_shot": 0,
+  "finished_at": "2026-12-07T09:55:36+00:00",
+  "first_draw": 1,
+  "game_normalize": true,
+  "godot": "4.7.1.stable.mono.official.a13da4feb",
+  "harness_commit": "c56c30f185c096640dd004875ffcbd11064e8220",
+  "harness_sha256": "a8383f3dab25041c1378bf64bc82bc5860091e82b9a7a392e79c6c023b9fc3a4",
+  "judge": "off",
+  "max_calls": 1505,
+  "max_chars": 200,
+  "max_cost_usd": 1.6812257437,
+  "max_output_tokens": 512,
+  "models_requested": [
+    "deepseek/deepseek-v4.1-flash"
+  ],
+  "planned_max_calls": 48,
+  "product_commit": "c56c30f185c096640dd004875ffcbd11064e8220",
+  "product_contract": "hordinary-instruction/2",
+  "product_dirty": false,
+  "product_root": "C:\\Users\\rapha\\Personal Projects\\hordinary",
+  "provider_key_limit_usd": 1.9,
+  "python": "3.12.10",
+  "reasoning": "off",
+  "reports": [
+    {
+      "completed": true,
+      "model": "deepseek/deepseek-v4.1-flash",
+      "observations": 24,
+      "reason": null,
+      "summary": {
+        "calls": 24,
+        "completed": true,
+        "cost_usd": 0.002452,
+        "counts": {
+          "contresens": 1,
+          "exacte": 15,
+          "faux_accepte": 0,
+          "indisponible": 0,
+          "refus_a_tort": 3,
+          "refus_correct": 5
+        },
+        "draws": 1,
+        "irrecevables": 7,
+        "latency_ms": {
+          "p50": 804,
+          "p95": 1000
+        },
+        "models_observed": [
+          "deepseek/deepseek-v4.1-flash"
+        ],
+        "observations": 24,
+        "per_draw": {
+          "1": {
+            "contresens": 1,
+            "exacte": 15,
+            "refus_a_tort": 3,
+            "refus_correct": 5
+          }
+        },
+        "providers_observed": [
+          "Cohere",
+          "DeepInfra",
+          "Fireworks",
+          "InferenceNet",
+          "Ionstream",
+          "Makora",
+          "Relace",
+          "River",
+          "Together",
+          "Wafer"
+        ],
+        "rates": {
+          "contresens": {
+            "k": 1,
+            "n": 17,
+            "pct": 5.9,
+            "wilson95": [
+              1.0,
+              27.0
+            ]
+          },
+          "erreurs": {
+            "k": 1,
+            "n": 24,
+            "pct": 4.2,
+            "wilson95": [
+              0.7,
+              20.2
+            ]
+          },
+          "exactitude": {
+            "k": 15,
+            "n": 17,
+            "pct": 88.2,
+            "wilson95": [
+              65.7,
+              96.7
+            ]
+          },
+          "faux_acceptes": {
+            "k": 0,
+            "n": 7,
+            "pct": 0.0,
+            "wilson95": [
+              0.0,
+              35.4
+            ]
+          },
+          "indisponibilite": {
+            "k": 0,
+            "n": 24,
+            "pct": 0.0,
+            "wilson95": [
+              0.0,
+              13.8
+            ]
+          }
+        },
+        "recevables": 17,
+        "reserved_usd": 0.0,
+        "unknown_cost_calls": 0
+      }
+    }
+  ],
+  "reserved_usd": 0.0,
+  "schema": "hordinary-eval/2",
+  "seed": 0,
+  "self_check_retries": 1,
+  "started_at": "2026-12-07T09:55:16+00:00",
+  "status": "complete",
+  "system_sha256": "c88e62cee9fcae00d75f090ba483ac422a0fe078ca40f5527364af52224b0bbe",
+  "temperature": 0.0,
+  "timeout_s": 20.0,
+  "truncated_cases": [],
+  "unknown_cost_calls": 0,
+  "vocabulary_hash": "sha256:28c942efaf2c3e53887d881133c8ac433b2ba71ac96450ea3216ac021eb79909"
+}

@@ -22,22 +22,29 @@ public class InstructionServiceTests
     [Fact]
     public void Le_cache_change_quand_les_contraintes_actives_changent()
     {
-        var digest = DomainDigest.From(Domain);
-        var modified = digest with { ActiveConstraints = ["forbid(BreakWindow)"] };
-        Assert.NotEqual(InstructionBroker.ContextHash(digest), InstructionBroker.ContextHash(modified));
+        string vocabulary = DomainDigest.From(Domain).VocabularyHash;
+        var empty = new InstructionContext([], []);
+        var modified = new InstructionContext([], ["forbid(BreakWindow)"]);
+        Assert.NotEqual(InstructionBroker.ContextHash(vocabulary, empty), InstructionBroker.ContextHash(vocabulary, modified));
     }
 
+    /// <summary>
+    /// Le glossaire n'est pas rendu en PDDL, donc l'empreinte du domaine ne le voit pas : c'est
+    /// l'empreinte du <b>vocabulaire</b> qui le couvre. Un sens reecrit change l'empreinte — c'est ce
+    /// qui fait refuser au service une requete dont le jeu n'a pas le meme vocabulaire que lui — et
+    /// l'ordre des definitions ne la change pas.
+    /// </summary>
     [Fact]
     public void Le_cache_change_quand_le_glossaire_change()
     {
         var digest = DomainDigest.From(Domain);
         var glossary = digest.Glossary.ToDictionary(pair => pair.Key, pair => pair.Value);
         glossary["armed"] = "Sens modifie";
-        Assert.NotEqual(InstructionBroker.ContextHash(digest), InstructionBroker.ContextHash(digest with { Glossary = glossary }));
-        Assert.Equal(InstructionBroker.ContextHash(digest), InstructionBroker.ContextHash(digest with
+        Assert.NotEqual(digest.VocabularyHash, (digest with { Glossary = glossary }).VocabularyHash);
+        Assert.Equal(digest.VocabularyHash, (digest with
         {
             Glossary = digest.Glossary.Reverse().ToDictionary(pair => pair.Key, pair => pair.Value),
-        }));
+        }).VocabularyHash);
     }
 
     private static readonly PlanningDomain DeliveredDomain =
@@ -99,6 +106,8 @@ public class InstructionServiceTests
             Constraint = new ServiceConstraint(form, predicate, action, factor),
             Model = "test/modele",
             CostUsd = cost,
+            PolicyId = "pol-test",
+            Judge = "off",
         };
 
     // --- Le digest -------------------------------------------------------------------------------
@@ -314,7 +323,7 @@ public class InstructionServiceTests
             (_, _) =>
             {
                 calls++;
-                throw new InvalidOperationException("connexion refusee");
+                throw new InstructionNotSentException();
             });
 
         var outcome = await broker.TranslateAsync("ne cassez aucune vitre", 7, Domain);
@@ -340,13 +349,14 @@ public class InstructionServiceTests
 
         Assert.False(outcome.Accepted);
         Assert.Equal(InstructionSource.Grammar, outcome.Source);
-        Assert.Contains("barricaded", outcome.Reason);
+        Assert.Equal(RefusalLabels.Grammar, outcome.Code);
+
+        // Le refus affiche ne recopie pas le symbole invente : c'est un texte du modele (livrable 18).
+        Assert.DoesNotContain("barricaded", outcome.Reason);
     }
 
     /// <summary>
-    /// Une forme inconnue ne devient pas une contrainte vide. <c>ToGrammar</c> rend <c>null</c>, et
-    /// c'est ce <c>null</c> qui est refuse — pas une chaine mal formee qu'on aurait laissee filer
-    /// jusqu'a l'analyseur.
+    /// Le contrat rejette toute forme inconnue avant le portillon de grammaire.
     /// </summary>
     [Fact]
     public async Task Une_forme_hors_des_cinq_est_refusee()
@@ -358,16 +368,17 @@ public class InstructionServiceTests
         var outcome = await broker.TranslateAsync("priorite aux blesses", 7, Domain);
 
         Assert.False(outcome.Accepted);
-        Assert.Equal(InstructionSource.Grammar, outcome.Source);
+        Assert.Equal(RefusalLabels.OutOfContract, outcome.Code);
     }
 
     /// <summary>
     /// Un refus du service n'est pas un refus de portillon, et ne renvoie pas aux instructions
-    /// pre-ecrites : le service a compris la phrase et a explique pourquoi elle n'est pas une regle
-    /// de plan. Proposer un repli ici laisserait croire a une panne.
+    /// pre-ecrites : le service a compris la phrase et dit pourquoi elle n'est pas une regle de plan.
+    /// Proposer un repli ici laisserait croire a une panne. Le texte affiche est le libelle local de
+    /// la famille, jamais le message du service (livrable 18).
     /// </summary>
     [Fact]
-    public async Task Un_refus_du_service_est_rapporte_tel_quel()
+    public async Task Un_refus_du_service_est_rapporte_avec_sa_famille()
     {
         var broker = new InstructionBroker(
             Enabled(),
@@ -375,7 +386,6 @@ public class InstructionServiceTests
             {
                 Status = InstructionReply.StatusRejected,
                 Reason = "preference_not_constraint",
-                Message = "« priorite aux blesses » exprime une preference d'objectif, pas une regle de plan.",
             }));
 
         var outcome = await broker.TranslateAsync("priorite aux blesses", 7, Domain);
@@ -383,7 +393,8 @@ public class InstructionServiceTests
         Assert.False(outcome.Accepted);
         Assert.Equal(InstructionSource.ServiceRefusal, outcome.Source);
         Assert.False(outcome.Fallback);
-        Assert.Contains("preference_not_constraint", outcome.Reason);
+        Assert.Equal("preference_not_constraint", outcome.Code);
+        Assert.Equal(RefusalLabels.For("preference_not_constraint"), outcome.Reason);
     }
 
     /// <summary>
@@ -529,8 +540,9 @@ public class InstructionServiceTests
     // --- Le corpus d'evaluation -------------------------------------------------------------------
 
     /// <summary>
-    /// Chaque contrainte attendue par <c>service/evals/utterances.jsonl</c> — et par
-    /// <c>heldout.jsonl</c>, les phrases tenues a l'ecart — passe le portillon 1.
+    /// Chaque contrainte attendue par <c>service/evals/utterances.jsonl</c> — par
+    /// <c>heldout.jsonl</c>, les phrases tenues a l'ecart, et par <c>adversarial.jsonl</c>, le corpus
+    /// adverse du livrable 18 — passe le portillon 1.
     ///
     /// <para>
     /// Un corpus d'evaluation dont l'attendu est impossible ne mesure rien : il compte comme echec
@@ -550,7 +562,7 @@ public class InstructionServiceTests
         var settings = Enabled();
         int checkedCount = 0;
 
-        foreach (var line in Corpus().Concat(Corpus("heldout.jsonl")))
+        foreach (var line in Corpus().Concat(Corpus("heldout.jsonl")).Concat(Corpus("adversarial.jsonl")))
         {
             if (line.GetProperty("expect").GetString() != "constraint") continue;
 
@@ -600,7 +612,7 @@ public class InstructionServiceTests
     [Fact]
     public void Les_identifiants_du_corpus_sont_uniques()
     {
-        var ids = Corpus().Concat(Corpus("heldout.jsonl")).Select(line => line.GetProperty("id").GetString()!).ToList();
+        var ids = Corpus().Concat(Corpus("heldout.jsonl")).Concat(Corpus("adversarial.jsonl")).Select(line => line.GetProperty("id").GetString()!).ToList();
 
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
     }

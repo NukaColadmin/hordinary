@@ -197,7 +197,7 @@ public sealed class TacticalConstraint
         ConstraintForm.RequireAfter => $"require_after({Predicate!.AsFact}, {Target!.Text})",
         ConstraintForm.Forbid => $"forbid({Target!.Text})",
         ConstraintForm.RequireAlways => $"require_always({Predicate!.AsFact})",
-        ConstraintForm.Penalize => $"penalize({Target!.Text}, {Factor.ToString("0.###", CultureInfo.InvariantCulture)})",
+        ConstraintForm.Penalize => $"penalize({Target!.Text}, {Factor.ToString("R", CultureInfo.InvariantCulture)})",
         _ => "?",
     };
 

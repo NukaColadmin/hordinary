@@ -1,10 +1,7 @@
 """L'adaptateur vers le fournisseur de modeles, et le plafond de depense.
 
-OpenRouter est l'unique fournisseur. L'inference locale est retiree de la conception et des tests :
-la machine cible ne dispose pas de la VRAM necessaire pour l'executer de facon fiable. LangChain
-fournit l'adaptateur, avec acces a plusieurs familles de modeles derriere une seule API — ce qui est
-exactement ce que demande le tableau d'evaluation du livrable : **comparer** des modeles, pas en
-heberger un.
+OpenRouter donne acces aux familles de modeles comparees par le harnais. Le transport lit le corps
+HTTP par morceaux, sous une echeance globale, avant de projeter ses seuls champs utiles.
 
 Le protocole `Provider` existe pour que le graphe n'ait jamais besoin d'un reseau. Les tests lui
 passent un `ScriptedProvider` : ils eprouvent le graphe, la grammaire, les familles de refus et le
@@ -14,12 +11,18 @@ plafond, sans cle d'API et sans connexion.
 from __future__ import annotations
 
 import json
-import time
 import math
-from threading import Lock
+import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from threading import Lock
 from typing import Protocol
 
+import httpx
+
+from .openrouter_http import call, request_json
+from .policy import MAX_OUTPUT_TOKENS
 from .settings import Settings
 
 
@@ -38,12 +41,16 @@ class Completion:
     cost_usd: float = 0.0
     cost_known: bool = True
     latency_ms: int = 0
+    provider: str = ""
 
 
 class Provider(Protocol):
-    """Ce que le graphe attend d'un fournisseur : une completion, et rien d'autre."""
+    """Ce que le graphe attend d'un fournisseur : une completion, et rien d'autre.
 
-    def complete(self, system: str, user: str) -> Completion: ...
+    `timeout_s` est le delai de transport de cet appel, borne au temps qui reste a la requete.
+    """
+
+    def complete(self, system: str, user: str, timeout_s: float | None = None) -> Completion: ...
 
 
 @dataclass
@@ -52,32 +59,93 @@ class Budget:
 
     Il est ici et non dans le graphe parce qu'il survit a une requete : un plafond par requete ne
     plafonnerait rien du tout.
+
+    **Livrable 18 : un cout indetermine se reserve, et suspend le service jusqu'au redemarrage.** Un
+    appel dont la facture est inconnue — panne apres envoi, cout absent, cout invalide — reserve
+    `reserve` dollars sur le plafond, et le coupe-circuit refuse tous les appels suivants : on ne sait
+    pas ce qu'on a deja paye.
+
+    **Il n'y a pas de rapprochement, et c'est un choix** (revue du livrable 18). Une methode
+    `reconcile` existait, qu'aucun chemin de production n'appelait : elle promettait une reprise qui
+    n'avait pas lieu. Rapprocher demanderait l'identifiant de generation d'OpenRouter, et c'est
+    precisement ce qui manque dans le cas qui motive la reserve — une panne de transport ne rend
+    aucune reponse, donc aucun identifiant. La suspension dure donc jusqu'au redemarrage, qui remet
+    les compteurs a zero ; ce qui borne la depense a travers les redemarrages est le plafond **de la
+    cle chez le fournisseur**, verifie a chaque demarrage (`app/keylimit.py`). `/health` le montre
+    (`suspended`, `reserved_usd`), pour qu'un service qui refuse tout ne passe pas pour une panne.
     """
 
     ceiling: float
     spent: float = 0.0
     calls: int = 0
     max_calls: int = 100
-    uncertain: bool = False
+    reserve: float = 0.01
+    #: Les reserves des appels au cout indetermine. Elles ne se liberent qu'avec le processus.
+    unsettled: list[float] = field(default_factory=list)
     _lock: object = field(default_factory=Lock, repr=False)
 
     @property
-    def exhausted(self) -> bool:
-        return self.uncertain or self.spent >= self.ceiling or (self.max_calls > 0 and self.calls >= self.max_calls)
+    def reserved(self) -> float:
+        """Ce qui est reserve pour des appels au cout indetermine."""
+        return sum(self.unsettled.copy())
 
-    def complete(self, provider: Provider, system: str, user: str) -> Completion:
+    @property
+    def uncertain(self) -> bool:
+        """Vrai des qu'un appel a un cout indetermine : le coupe-circuit reste ouvert jusqu'au redemarrage."""
+        return bool(self.unsettled)
+
+    @property
+    def exhausted(self) -> bool:
+        return (
+            self.uncertain
+            or self.spent + self.reserved >= self.ceiling
+            or (self.max_calls > 0 and self.calls >= self.max_calls)
+        )
+
+    def complete(
+        self,
+        provider: Provider,
+        system: str,
+        user: str,
+        timeout_s: float | None = None,
+        *,
+        deadline: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> Completion:
         # Verification et facturation serialisees, y compris entre requetes concurrentes.
         with self._lock:
             if self.exhausted:
                 raise BudgetExhausted("Budget indisponible.")
+
+            if deadline is not None:
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    raise TimeoutError("Echeance depassee avant l'appel.")
+                timeout_s = remaining if timeout_s is None else min(remaining, timeout_s)
+
+            reservation = min(self.reserve, self.ceiling - self.spent)
+            self.calls += 1
+
             try:
-                completion = provider.complete(system, user)
+                # Sans echeance, l'appel garde sa forme d'origine : un fournisseur qui ne connait pas
+                # `timeout_s` reste utilisable hors du service (outillage, tests anterieurs).
+                completion = (
+                    provider.complete(system, user)
+                    if timeout_s is None
+                    else provider.complete(system, user, timeout_s=timeout_s)
+                )
             except Exception:
-                self.uncertain = True  # Une panne ne prouve pas l'absence de facturation.
+                # Une panne ne prouve pas l'absence de facturation : la reserve tient.
+                self.unsettled.append(reservation)
                 raise
-            self.charge(completion.cost_usd)
-            if not completion.cost_known or not math.isfinite(completion.cost_usd) or completion.cost_usd < 0:
-                self.uncertain = True
+
+            if not completion.cost_known or _cost(completion.cost_usd) is None:
+                self.unsettled.append(reservation)
+                completion.cost_known = False
+                completion.cost_usd = 0.0
+            else:
+                self.spent += completion.cost_usd
+
             return completion
 
     def charge(self, amount: float) -> None:
@@ -98,9 +166,11 @@ class ScriptedProvider:
     model: str = "test/modele"
     cost_each: float = 0.0
     seen: list[tuple[str, str]] = field(default_factory=list)
+    timeouts: list[float | None] = field(default_factory=list)
 
-    def complete(self, system: str, user: str) -> Completion:
+    def complete(self, system: str, user: str, timeout_s: float | None = None) -> Completion:
         self.seen.append((system, user))
+        self.timeouts.append(timeout_s)
 
         text = self.replies.pop(0) if self.replies else "{}"
 
@@ -114,78 +184,55 @@ class ScriptedProvider:
 
 
 class OpenRouterProvider:
-    """OpenRouter via LangChain.
+    """Projection du contrat HTTP OpenRouter vers les donnees utiles au graphe et au budget."""
 
-    Le mode JSON est demande au fournisseur quand il le supporte, et la sortie est **revalidee de
-    toute facon** par le noeud `self_check`. On ne fait jamais confiance au drapeau `json_mode` : il
-    reduit le taux d'echec, il ne le supprime pas.
-
-    Le cout reel est demande en ligne (`usage.include`, voir `_extra_body`) et arrive **dans**
-    `token_usage`, a cote des compteurs de tokens — et non a la racine des metadonnees, ou une
-    premiere version le cherchait et ne trouvait jamais rien. On ne l'estime jamais a partir d'une
-    table de tarifs : elle serait fausse le lendemain. Un fournisseur qui ne le renvoie pas rend
-    zero avec cost_known=False ; le budget bloque alors les appels suivants.
-    """
-
-    def __init__(self, settings: Settings, model: object | None = None) -> None:
-        """`model` est injectable pour que le contrat de sortie soit verifiable sans cle ni reseau.
-
-        C'est la seule facon de tester cet adaptateur : ce qu'il fait, c'est traduire la forme d'une
-        reponse LangChain en `Completion`, et cette traduction est precisement ce qui casse quand une
-        version de LangChain change la place des metadonnees.
-        """
-        self._settings = settings
-
-        if model is not None:
-            self._model = model
-            return
-
+    def __init__(self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
         if not settings.configured:
             raise RuntimeError(
                 "Aucune cle d'API. Renseignez OPENROUTER_API_KEY dans l'environnement du service — "
                 "jamais dans un fichier de configuration."
             )
 
-        from langchain_openai import ChatOpenAI  # importe ici : les tests n'en ont pas besoin
+        self._settings = settings
+        self._transport = transport
 
-        self._model = ChatOpenAI(
-            model=settings.model,
-            api_key=settings.api_key,
-            base_url=settings.base_url,
-            temperature=settings.temperature,
-            timeout=settings.timeout_s,
-            max_retries=0,
-            max_tokens=512,
-            model_kwargs={"response_format": {"type": "json_object"}},
-            extra_body=_extra_body(settings),
-        )
-
-    def complete(self, system: str, user: str) -> Completion:
+    def complete(self, system: str, user: str, timeout_s: float | None = None) -> Completion:
         started = time.perf_counter()
-
-        response = self._model.invoke([("system", system), ("human", user)])
-
+        settings = self._settings
+        timeout = settings.timeout_s if timeout_s is None else min(settings.timeout_s, timeout_s)
+        if timeout <= 0:
+            raise TimeoutError("Echeance depassee avant l'appel.")
+        body = {
+            "model": settings.model,
+            "temperature": settings.temperature,
+            "max_completion_tokens": MAX_OUTPUT_TOKENS,
+            "response_format": {"type": "json_object"},
+            "stream": False,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            **_extra_body(settings),
+        }
+        response = call(lambda: request_json(
+            settings, "POST", "/chat/completions", timeout, body=body, transport=self._transport
+        ), timeout)
         elapsed = int((time.perf_counter() - started) * 1000)
-        metadata = getattr(response, "response_metadata", {}) or {}
-        usage = metadata.get("token_usage", {}) or {}
+        usage = response.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
+        cost = _cost(usage.get("cost", response.get("cost")))
 
         return Completion(
             text=_text_of(response),
-            model=metadata.get("model_name", self._settings.model),
-            prompt_tokens=int(usage.get("prompt_tokens", 0) or 0),
-            completion_tokens=int(usage.get("completion_tokens", 0) or 0),
-            cost_usd=float(usage.get("cost", metadata.get("cost", 0.0)) or 0.0),
-            cost_known=usage.get("cost", metadata.get("cost")) is not None,
+            model=_identity(response.get("model")),
+            provider=_identity(response.get("provider"), spaces=True),
+            prompt_tokens=_token_count(usage.get("prompt_tokens")),
+            completion_tokens=_token_count(usage.get("completion_tokens")),
+            cost_usd=cost if cost is not None else 0.0,
+            cost_known=cost is not None,
             latency_ms=elapsed,
         )
 
 
 def _extra_body(settings: Settings) -> dict:
     """Les champs propres a OpenRouter, hors du vocabulaire OpenAI.
-
-    Ils passent par `extra_body` et non par `model_kwargs` : LangChain avertit sur tout ce qu'il ne
-    reconnait pas comme parametre OpenAI, et un avertissement par requete finit par etre ignore, y
-    compris le jour ou il dit quelque chose.
 
     `usage.include` fait renvoyer le cout reel **dans la reponse**. Sans lui il faut interroger la
     generation apres coup, ce que ce service ne fait pas — d'ou une colonne de cout vide dans les
@@ -208,19 +255,42 @@ def _extra_body(settings: Settings) -> dict:
     return body
 
 
-def _text_of(response: object) -> str:
-    """Le contenu textuel d'une reponse LangChain, quelle que soit la forme qu'elle a prise."""
-    content = getattr(response, "content", response)
+def _cost(value: object) -> float | None:
+    if type(value) not in (int, float):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
+def _token_count(value: object) -> int:
+    return value if type(value) is int and 0 <= value <= 2**30 - 1 else 0
+
+
+def _identity(value: object, *, spaces: bool = False) -> str:
+    pattern = r"[A-Za-z0-9][A-Za-z0-9._:/ -]{0,127}" if spaces else r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}"
+    return value if isinstance(value, str) and re.fullmatch(pattern, value) else ""
+
+
+def _text_of(response: dict) -> str:
+    """Lit la premiere sortie, en chaine ou blocs de texte selon le fournisseur."""
+    choices = response.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        return ""
+    message = choices[0].get("message")
+    content = message.get("content") if isinstance(message, dict) else None
 
     if isinstance(content, str):
         return content
 
     if isinstance(content, list):
         return "".join(
-            part.get("text", "") if isinstance(part, dict) else str(part) for part in content
+            part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str)
         )
 
-    return str(content)
+    return ""
 
 
 def parse_json(text: str) -> dict | None:

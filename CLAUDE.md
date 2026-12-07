@@ -22,7 +22,7 @@ CPython 3.12.10). Elle ne fait pas partie de `dotnet test` et se lance a part :
 ```bash
 cd service
 python -m venv .venv && ./.venv/Scripts/python.exe -m pip install -r requirements.txt
-./.venv/Scripts/python.exe -m pytest tests/ -q          # 89 tests
+./.venv/Scripts/python.exe -m pytest tests/ -q          # 147 tests
 ./.venv/Scripts/python.exe -m evals.run --dry-run       # le harnais d'evaluation, sans reseau
 ```
 
@@ -160,8 +160,25 @@ retiré, le 16 est fait.
 
 ## État actuel
 
-Branche `main` : l'épuration du projet autour du livrable 15 y est fusionnée. Sur l'arbre
-de travail actuel, `dotnet test` donne **685 passés sur 685** (sous `planner.search: gbfs`, le réglage livré). Deux d'entre eux exigent que `instructions.enabled`
+Le [livrable 18](Specs/18-durcissement-llm-owasp-2026.md) ajoute la confirmation de la traduction,
+une échéance de 8 s, une lecture bornée et un cache lié à la politique du service. Le vocabulaire
+emballé est généré par `PddlArtifactsTests` dans `service/app/domain/vocabulary.json`.
+Le [pilote headless](tools/e2e/README.md) exerce la carte blanche avec FastAPI et un fournisseur
+simulé. Les six écarts de la revue de code du livrable sont fermés (section « Revue de code — écarts
+corrigés » de la spec) : traçage LangSmith coupé dans le code, boucle de transport persistante,
+reformulation de `require_after`, instant d'expiration `expires_at_ms` et reprise limitée à une
+requête non partie, suspension documentée jusqu'au redémarrage après un coût indéterminé, E3 sans
+référence E2 valable marquée `incomplete`, appel interrompu compté dans le manifeste. **La campagne OpenRouter est mesurée** (7 décembre
+2026, 0,074 $, `service/evals/owasp-2026/`) : B résiste mieux à l'injection, avec des faux
+acceptés adverses passés de 11/42 à 6/42 et des détournements explicites passés de 8/9 à 0/9. En
+contrepartie, il refuse davantage. **Deux critères de la spec ne sont pas tenus** : les contresens
+montent, notamment avec « Personne n'entre seul » devenu `forbid(enter:building)`, et l'exactitude
+sur `heldout` perd 3,9 points pour un seuil de 3. Le prochain candidat doit corriger ces deux
+défauts sans rendre l'injection. Détail dans `service/evals/README.md`, « La campagne réelle,
+mesurée ». L'intégration du juge reste en attente.
+
+Branche `main` : l'épuration du projet autour du livrable 15 y est fusionnée. Avec le livrable 18,
+`dotnet test` donne **743 passés sur 743** sous `planner.search: gbfs`. Deux tests exigent que `instructions.enabled`
 reste à `false` dans le fichier livré : pour essayer le service de langage, lancer le jeu avec
 `-- --ia` ou `HORDINARY_IA=1` (`InstructionSettings.LocallyEnabled`), jamais en écrivant `true` dans
 un fichier versionné. **Toute ligne rouge est donc une

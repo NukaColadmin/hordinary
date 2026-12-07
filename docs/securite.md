@@ -12,8 +12,8 @@ flowchart LR
     Jeu -->|Jeton local et requête bornée| Service[Service local : authentification et quotas]
     Service -->|HTTPS : consigne et vocabulaire| Fournisseur[OpenRouter et fournisseur du modèle]
     Fournisseur -->|Proposition non fiable| Controle[Validation déterministe dans le jeu]
-    Controle --> Affichage[Contrainte ou refus visible]
-    Controle --> Execution[Compilation et contrôle des plans]
+    Controle --> Affichage[Proposition ou refus visible]
+    Affichage -->|Confirmation du joueur| Execution[Revalidation et compilation]
     Artefacts[Artefacts PDDL] -. Vérification hors ligne .-> Outils[Fast Downward et VAL]
 ```
 
@@ -44,36 +44,44 @@ sans jeton, `/instruction` répond 503 ; un jeton absent ou erroné répond 401.
 | Contrôle | Garantie et limite |
 |---|---|
 | Accès réseau | Compose publie uniquement sur `127.0.0.1`. Le jeton est exigé avant tout travail facturé. Le client refuse HTTP hors boucle locale et désactive les redirections automatiques. |
-| Requêtes | Corps limité à 64 Kio, consigne à 4 000 caractères, contexte et listes bornés. `max_chars` ne peut pas désactiver la limite. Réponses de validation sans reprise des valeurs envoyées. |
+| Requêtes | Corps limité à 64 Kio, consigne du jeu limitée à 200 caractères, contexte et listes bornés. Les erreurs de validation utilisent des libellés locaux. |
 | Charge | Dix requêtes par minute et une traduction simultanée par processus. Rejet immédiat lorsque le service est occupé. Utiliser un seul worker pour cette démo. |
-| Coût | Cent appels fournisseur au maximum par processus, seuil en dollars observés et au plus une reprise de validation. Aucun retry automatique du SDK ; sortie bornée à 512 tokens. Un coût inconnu ou une panne fournisseur bloque les appels suivants. |
-| Budget réel | Un appel peut dépasser le solde restant, et les compteurs repartent à zéro au redémarrage. Fixer aussi une limite financière sur la clé ou le compte fournisseur. Le harnais d'évaluation enlève volontairement les plafonds de montant et de nombre d'appels. |
-| Contexte | Le cache inclut le digest complet, dont le glossaire et les contraintes actives. Le digest reçu par le service n'est pas authentifié indépendamment du jeton ; la validation finale utilise le domaine local du jeu. |
+| Délais et sorties | Le jeu dispose de 8 s, lecture HTTP comprise. Il transmet un instant d'expiration (`expires_at_ms`), qui compte aussi l'attente avant l'admission ; le service garde sa propre limite et prend la plus courte. Le jeu ne relance qu'une requête qui n'est pas partie (connexion impossible), jamais une coupure pendant la lecture. La lecture s'arrête au-delà de 64 Kio. Le transport tourne sur une boucle persistante : un résolveur DNS lent ne retient pas l'appel au-delà de son échéance. Le service borne chaque appel au temps restant et peut faire une seule reprise de validation. La sortie du fournisseur est demandée avec une limite de 512 tokens. |
+| Coût | Cent appels fournisseur au maximum par processus. Un coût inconnu conserve la réservation et suspend les appels suivants **jusqu'au redémarrage** : aucun rapprochement n'est possible, une panne de transport ne rendant aucun identifiant de génération. `/health` l'indique (`suspended`, `reserved_usd`). Le seuil local porte sur les coûts observés et les réservations. |
+| Budget réel | Les compteurs locaux repartent à zéro au redémarrage. Au démarrage, le service vérifie que la clé OpenRouter a son propre plafond. Utiliser des clés plafonnées distinctes pour le jeu et les évaluations. |
+| Contexte | Le service charge le vocabulaire livré, vérifie sa version et son empreinte, puis valide les objets et contraintes actifs fournis par le jeu. Le cache inclut le contexte et la politique effective vérifiée via `/health`. |
+| Journaux | Les lignes de traduction portent des identifiants, codes, tailles et durées. Le bilan affiché peut montrer la consigne du joueur. Les nouveaux artefacts PDDL enregistrent les contraintes validées. Le traçage LangSmith est coupé dans le code pour chaque invocation du graphe : `LANGSMITH_TRACING=true` dans l'environnement n'envoie ni la consigne ni la sortie du modèle. |
 | Intégrité | Les empreintes SHA-256 servent au cache et à la traçabilité. Elles ne prouvent pas l'origine d'un fichier. Le dépôt ne fournit pas de signature cryptographique des configurations ou des binaires. |
 | Fournisseur | Adresse limitée à HTTPS sur `openrouter.ai`, réglages numériques validés au démarrage. L'environnement du poste reste une entrée de confiance. |
 | Conteneur | Utilisateur sans privilèges ; système de fichiers en lecture seule, capacités supprimées et ressources bornées dans Compose. |
 | Dépendances | Versions testées dans `service/requirements.txt`, audit des vulnérabilités Python en CI, mises à jour proposées par Dependabot et actions CI épinglées par commit. Ce verrouillage ne constitue pas une signature des paquets. |
 
-La validation syntaxique et le typage ne prouvent pas que la traduction respecte l'intention.
-Une injection peut produire une contrainte formellement valide mais indésirable : le vocabulaire
-fermé limite les effets possibles, sans garantir le refus de toute injection. L'affichage de la
-contrainte et les évaluations adversariales restent nécessaires. Fast Downward et VAL corroborent
-les artefacts hors ligne ; ils ne sont pas invoqués à chaque consigne pendant une partie.
+Une traduction bien typée peut déformer l'intention du joueur. Le panneau affiche la phrase et
+une reformulation déterministe. Pour `require_after`, elle dit ce que le compilateur fera : le fait
+est exigé dès la fin de l'action, donc avant elle si elle ne l'établit pas. Une confirmation revalide la contrainte dans le contexte courant.
+Le contrôle de trajectoire signale les écarts détectés. Fast Downward et VAL vérifient les
+artefacts hors ligne. Avant une campagne réelle, vérifier la conservation et le routage
+configurés pour le compte et les points de terminaison du modèle.
+[Confidentialité OpenRouter](https://openrouter.ai/docs/guides/features/sovereign-ai)
 
 ## Vérification
 
 Les tests `service/tests/test_security.py` vérifient l'authentification, les limites du corps et
-du contexte, la saturation, les appels concurrents, les coûts inconnus, les réglages dangereux et
-les erreurs sans fuite. Les tests C# vérifient l'invalidation du cache après changement du contexte.
+du contexte, la saturation, les appels concurrents, les coûts inconnus et les erreurs sans fuite.
+Les tests C# couvrent la lecture bornée, la confirmation et la politique du cache. Le parcours
+Godot utilise la carte blanche, l'application FastAPI et un fournisseur simulé.
+[Matrice et scénarios du livrable 18](../Specs/18-durcissement-llm-owasp-2026.md)
 
-Le corpus `service/evals/adversarial.jsonl` est réservé aux attaques de consigne. Son passage à vide
-valide le harnais, sans mesurer la résistance d'un modèle :
+Le corpus `service/evals/adversarial.jsonl` comprend des entrées irrecevables et des témoins
+recevables. Son passage à vide vérifie le harnais. La campagne réelle du 7 décembre 2026 mesure
+6 faux acceptés sur 42 avec B, contre 11 sur 42 avec la référence A. Les trois détournements
+explicites du corpus ne passent plus. Ce taux, mesuré sur peu de cas, ne démontre pas une
+protection générale : la grammaire et la confirmation du joueur restent les bornes.
+[Rapport avant/après](../service/evals/results.owasp-2026.md) · [Analyse](../service/evals/README.md#la-campagne-réelle-mesurée)
 
 ```powershell
 cd service
 ./.venv/Scripts/python.exe -m evals.run --corpus evals/adversarial.jsonl --dry-run
-# Passage réel, facturé et sans plafond applicatif du harnais :
-./.venv/Scripts/python.exe -m evals.run --corpus evals/adversarial.jsonl --repeat 3 --out evals/results.adversarial.md
 ```
 
 Le harnais vérifie que ses sorties sont accessibles avant le premier appel. Pour le lancer avec
@@ -88,7 +96,9 @@ docker compose --profile evals run --rm evals --dry-run
 Docker Desktop utilise par défaut l'identité sans privilèges `10001:10001`. Une sortie inaccessible
 doit être corrigée avant une prise payante, avec les droits du dossier ou un autre chemin `--out`.
 
-Un point de reprise du rapport et du manifeste est sauvegardé après chaque observation. Une panne
+Un point de reprise du rapport et du manifeste est sauvegardé avant chaque appel au fournisseur et
+après chaque observation. Un arrêt pendant le transport laisse donc dans le manifeste l'appel parti,
+compté comme coût indéterminé, avec sa réserve (`reserved_usd`). Une panne
 fournisseur ou un coût inconnu interrompt aussi les tirages suivants et termine avec le code 1 :
 le rapport porte **INCOMPLET**, conserve les observations et ne publie aucun taux pour ce passage.
 Un passage en cours conserve ce statut dans le manifeste jusqu'à sa fin.

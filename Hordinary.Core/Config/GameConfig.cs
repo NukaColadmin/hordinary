@@ -52,7 +52,13 @@ public sealed record GameConfig
     };
 
     public static GameConfig FromJson(string json)
-        => JsonSerializer.Deserialize<GameConfig>(json, JsonOptions) ?? Default;
+    {
+        var config = JsonSerializer.Deserialize<GameConfig>(json, JsonOptions) ?? Default;
+        if (config.Instructions is null) throw new JsonException("Configuration des instructions absente.");
+
+        config.Instructions.Validate();
+        return config;
+    }
 }
 
 /// <summary>

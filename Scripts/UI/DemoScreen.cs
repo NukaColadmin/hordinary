@@ -176,12 +176,14 @@ public partial class DemoScreen : CanvasLayer
         foreach (var grid in _catalogue.Grids) _grids.AddItem(grid.Name);
         _grids.ItemSelected += index =>
         {
+            if (_grid != index) _strategy?.ContextChanged();
             _grid = (int)index;
             _scenario = 0;
             Refresh();
         };
         _scenarios.ItemSelected += index =>
         {
+            if (_scenario != index) _strategy?.ContextChanged();
             _scenario = (int)index;
             Refresh();
         };

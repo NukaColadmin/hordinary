@@ -830,11 +830,18 @@ public partial class GameRoot : Node2D
 
         // Le domaine, les consignes pre-ecrites et le service de langage : ce qu'il faut a une carte
         // blanche pour recevoir les consignes du joueur, par le meme panneau qu'au camp.
+        string? instructionReport = InstructionProbeReport(debrief);
         _demoScreen.Configure(
-            _demo, names, debrief, _lastScenario, _stageInstructions,
+            _demo, names, debrief, instructionReport is null ? _lastScenario : "carte_blanche", _stageInstructions,
             _pddl, _presets, _config.Instructions, Translator());
 
         _demoScreen.ScenarioChosen += BeginDemo;
+
+        if (instructionReport is not null)
+        {
+            RunInstructionProbe(_demoScreen, instructionReport);
+            return;
+        }
 
         if (_autostart is not { } id) return;
         _autostart = null;
@@ -910,10 +917,11 @@ public partial class GameRoot : Node2D
             : withInstructions ? scenario.Instructions : [];
         _happened.Clear();
 
+        // A ce stade, le texte fourni en ligne de commande n'a pas encore passe la grammaire.
         string instructions = scenario.TakesPlayerInstructions
             ? _playerInstructions.Count == 0
                 ? "carte blanche, sans consigne du joueur"
-                : $"carte blanche, consignes du joueur : {string.Join(" · ", _playerInstructions.Select(Said))}"
+                : $"carte blanche, {_playerInstructions.Count} consigne(s) du joueur"
             : scenario.Instructions.Count == 0
                 ? "sans consigne"
                 : withInstructions
@@ -962,6 +970,7 @@ public partial class GameRoot : Node2D
     private string DemoDebrief(DemoStage stage)
     {
         var scenario = stage.Scenario;
+        FinishInstructionProbe(scenario.Seed);
         var report = _report ?? MissionReport.Of(_tracker, _band);
 
         // Ce qui a ete joue, et non ce qui a ete demande : une consigne que la compilation a refusee
@@ -1012,7 +1021,20 @@ public partial class GameRoot : Node2D
 
             if (refused.Count > 0) told.Add($"Refusees sur cette carte, donc sans effet : {string.Join("  ·  ", refused)}");
 
+            // Le journal recoit le bilan avec les contraintes seules ; c'est l'ecran qui montre les
+            // phrases du joueur (livrable 18, decision B).
+            var logged = new List<string>(lines);
+            logged.Insert(
+                Math.Min(2, logged.Count),
+                played.Count == 0
+                    ? "Carte blanche jouee sans consigne : le groupe s'est debrouille seul."
+                    : $"Vos consignes : {string.Join("  ·  ", played.Select(constraint => constraint.Text))}");
+
             lines.InsertRange(Math.Min(2, lines.Count), told);
+
+            foreach (string line in logged) Trace.Print($"[Demo] {line}");
+
+            return string.Join("\n", lines);
         }
 
         foreach (string line in lines) Trace.Print($"[Demo] {line}");
@@ -1487,7 +1509,7 @@ public partial class GameRoot : Node2D
 
         _translator ??= new InstructionClient(_config.Instructions);
 
-        Trace.Print($"[Instruction] service de langage sur {_config.Instructions.Endpoint}.");
+        Trace.Print(InstructionJournal.Line(null, "service_active"));
 
         return _translator;
     }
@@ -1513,7 +1535,7 @@ public partial class GameRoot : Node2D
 
         foreach (string text in _pendingInstructions)
         {
-            // La phrase d'une carte blanche suit sa contrainte jusqu'au journal et au bilan ; les autres
+            // La phrase d'une carte blanche suit sa contrainte jusqu'au bilan affiche ; les autres
             // consignes n'en ont pas d'autre que leur texte.
             string? said = _playerInstructions
                 .Where(player => player.Constraint.Equals(text, StringComparison.OrdinalIgnoreCase))
@@ -1524,11 +1546,11 @@ public partial class GameRoot : Node2D
 
             if (!entry.Accepted)
             {
-                Trace.Warn($"[Instruction] refus (portillon {entry.Gate}) — {entry.Utterance} : {entry.Reason}");
+                Trace.Warn(InstructionJournal.Line(null, "contrainte_refusee", entry.Gate?.ToString()));
                 continue;
             }
 
-            Trace.Print($"[Instruction] {entry.Utterance} → {entry.Constraint}");
+            Trace.Print($"[Instruction] contrainte active : {entry.Constraint}");
             foreach (string warning in entry.Warnings) Trace.Warn($"[Instruction] {warning}");
         }
 
@@ -1642,6 +1664,7 @@ public partial class GameRoot : Node2D
     private void Watch(SurvivorAgent agent)
     {
         string who = agent.Survivor.Name;
+        WatchInstructionProbe(agent, who);
 
         // Canal a part, et ferme par defaut : ce sont les details d'execution — chaque pas fait du
         // bruit, chaque fouille dit ce qu'elle n'a pas trouve. Utile quand on cherche pourquoi une

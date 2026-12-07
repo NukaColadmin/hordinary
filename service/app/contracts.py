@@ -1,13 +1,17 @@
-"""Le contrat d'API du livrable 15, cote service.
+"""Le contrat d'API des livrables 15 et 18, cote service.
 
-C'est le miroir exact de `Hordinary.Core/AI/Instructions/InstructionProtocol.cs` et de
-`DomainDigest.cs`. Deux programmes ecrits dans deux langages doivent lire le meme JSON : snake case
-des deux cotes, et rien d'autre a se dire.
+C'est le miroir de `Hordinary.Core/AI/Instructions/InstructionProtocol.cs` et de `DomainDigest.cs`.
+Deux programmes ecrits dans deux langages doivent lire le meme JSON : snake case des deux cotes, et
+rien d'autre a se dire.
 
 Le service ne renvoie **jamais** de patch de domaine, jamais de PDDL, jamais de JSON d'action, jamais
-de texte libre a afficher tel quel. Sa sortie est une contrainte de la grammaire fermee, ou un refus.
-Cette restriction est deliberee : elle reduit d'un ordre de grandeur ce qu'il y a a valider cote jeu,
-et elle est verifiee ici par le type de retour plutot que par une relecture.
+de texte du modele. Sa sortie est une contrainte de la grammaire fermee, ou un refus dont le message
+est le **libelle local** de sa famille (`LABELS`) — livrable 18, LLM10.
+
+Version 2 du contrat (livrable 18, LLM05). La requete ne porte plus le vocabulaire : il est
+empaquete avec le service (`app/domain/vocabulary.json`, genere par la suite .NET) et la requete n'en
+cite que l'empreinte. Un glossaire fourni par le client etait donne au modele tel quel ; un champ
+`domain_digest` est desormais un champ inconnu, donc refuse.
 """
 
 from __future__ import annotations
@@ -16,8 +20,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+CONTRACT_VERSION = "hordinary-instruction/2"
+"""Miroir de `InstructionContract.Version`. Toute autre valeur est refusee sans appel fournisseur."""
+
 Symbol = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z_][A-Za-z0-9_:-]*$")]
 ContextText = Annotated[str, Field(max_length=512)]
+ConstraintText = Annotated[str, Field(min_length=1, max_length=256)]
+GrammarArgument = Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_?:(), \-]{0,127}$")]
 
 ROOT_TYPE = "object"
 """Le type racine de PDDL, celui des symboles qu'aucune action ne type mieux.
@@ -48,20 +57,25 @@ class DigestObject(BaseModel):
     le rattraper. Un modele a fini par produire le premier, et le jeu l'acceptait aussi.
     """
 
+    model_config = ConfigDict(extra="forbid", strict=True)
+
     name: Symbol
     type: Symbol = ROOT_TYPE
 
 
 class DomainDigest(BaseModel):
-    """La projection du domaine PDDL, telle que le jeu la derive de son `PddlDomain`.
+    """Le vocabulaire du domaine PDDL, tel que le jeu le derive de son `PddlDomain`.
 
-    Elle n'est jamais redigee ici. Le service se contente de la lire : c'est ce qui garantit que le
-    vocabulaire montre au modele est exactement celui que le portillon 1 acceptera ensuite. Un digest
-    compose cote service aurait pris du retard sur le domaine des la premiere action ajoutee au jeu,
-    et le symptome aurait ete un refus incomprehensible pour le joueur.
+    Il n'est jamais redige ici. Le vocabulaire statique est lu dans `app/domain/vocabulary.json`, que
+    la suite .NET ecrit et que l'image embarque ; le service y ajoute seulement, requete par requete,
+    les objets dynamiques et les contraintes actives qu'il a **valides** (`app/vocabulary.py`). C'est
+    ce qui garantit que le vocabulaire montre au modele est exactement celui que le portillon 1
+    acceptera ensuite.
     """
 
+    contract_version: str = Field(default="", max_length=64)
     domain_hash: str = Field(default="", max_length=80)
+    vocabulary_hash: str = Field(default="", max_length=80)
     types: list[Symbol] = Field(default_factory=list, max_length=64)
     predicates: list[DigestPredicate] = Field(default_factory=list, max_length=256)
     actions: list[Symbol] = Field(default_factory=list, max_length=256)
@@ -72,7 +86,7 @@ class DomainDigest(BaseModel):
     """Ce que chaque symbole veut dire, dans les mots d'un joueur — section `glossary` de
     `config/planner_domain.json`. Le nom et le type disent ou un symbole se met, pas ce qu'il designe :
     sans ce champ, « soignez les blesses avant d'entrer » etait refusee faute de rien qui la relie a
-    `band_tended`. Absent, le digest se lit comme avant."""
+    `band_tended`. Il vient du fichier empaquete, jamais du client."""
 
     def meaning(self, name: str) -> str | None:
         """La definition d'un symbole, ou `None` s'il n'en a pas."""
@@ -104,14 +118,41 @@ class DomainDigest(BaseModel):
         return expected.lower() == ROOT_TYPE or actual.lower() == expected.lower()
 
 
-class InstructionRequest(BaseModel):
-    """Ce que le jeu envoie : une phrase, une graine, et de quoi la traduire."""
+class GameContext(BaseModel):
+    """Ce que la partie ajoute au vocabulaire statique : objets dynamiques et contraintes actives.
 
-    model_config = ConfigDict(extra="forbid")
+    Les deux sont bornes ici et **valides** contre le vocabulaire empaquete avant tout appel
+    (`app/vocabulary.py`) : un objet d'un type inconnu ou une contrainte hors grammaire sont refuses,
+    pas transmis au modele.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    objects: list[DigestObject] = Field(default_factory=list, max_length=32)
+    active_constraints: list[ConstraintText] = Field(default_factory=list, max_length=16)
+
+
+class InstructionRequest(BaseModel):
+    """Ce que le jeu envoie : une phrase, une graine, l'empreinte du vocabulaire et le contexte de partie."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    contract_version: str = Field(default="", max_length=64)
+    request_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_-]*$")
+    vocabulary_hash: str = Field(default="", max_length=80)
     utterance: str = Field(max_length=4000)
-    seed: int = 0
-    domain_digest: DomainDigest = Field(default_factory=DomainDigest)
+    seed: int = Field(default=0, ge=-(2**31), le=2**31 - 1)
     max_chars: int = Field(default=200, ge=1, le=4000)
+    deadline_ms: int | None = Field(default=None, ge=1, le=60000)
+    """Le temps qu'il reste au jeu. Il raccourcit la limite du serveur, il ne l'allonge jamais."""
+    expires_at_ms: int | None = Field(default=None, ge=0, le=2**53)
+    """L'instant d'expiration du jeu, en millisecondes Unix (revue du livrable 18).
+
+    `deadline_ms` est relatif et repartait a la reception : une requete retenue avant son admission
+    gardait tout son delai. Un instant ne repart pas. Jeu et service partagent la machine, donc
+    l'horloge murale ; la limite du serveur reste la borne, l'instant ne peut que la raccourcir.
+    """
+    context: GameContext = Field(default_factory=GameContext)
 
 
 class ServiceConstraint(BaseModel):
@@ -122,43 +163,55 @@ class ServiceConstraint(BaseModel):
     portillon 1 le borne cote jeu, donc le laisser libre ici ne libere rien.
     """
 
+    model_config = ConfigDict(extra="forbid", strict=True)
+
     form: Literal["require_before", "require_after", "forbid", "require_always", "penalize"]
-    predicate: str | None = None
-    action_class: str | None = None
+    predicate: GrammarArgument | None = None
+    action_class: GrammarArgument | None = None
     factor: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class ServiceTokens(BaseModel):
-    prompt: int = 0
-    completion: int = 0
+    prompt: int = Field(default=0, ge=0, le=2**31 - 1)
+    completion: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+JudgeVerdict = Literal["off", "approved", "vetoed", "unavailable"]
 
 
 class ConstraintReply(BaseModel):
-    """Traduction reussie. Ne veut pas dire « appliquee » : les quatre portillons tournent ensuite."""
+    """Traduction reussie. Ne veut pas dire « appliquee » : le joueur confirme, les portillons revalident.
+
+    Elle ne porte plus de `rationale` : c'etait un texte du modele, affiche au joueur.
+    """
 
     status: Literal["constraint"] = "constraint"
     constraint: ServiceConstraint
-    rationale: str = ""
     model: str = ""
-    latency_ms: int = 0
+    latency_ms: int = Field(default=0, ge=0, le=2**31 - 1)
     tokens: ServiceTokens = Field(default_factory=ServiceTokens)
-    cost_usd: float = 0.0
+    cost_usd: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    policy_id: str = ""
+    judge: JudgeVerdict = "off"
 
 
 class RejectedReply(BaseModel):
-    """Refus du service lui-meme (noeud `project`).
+    """Refus du service lui-meme (noeud `project`, ou avant tout appel).
 
     `reason` est une **famille**, pas une phrase : c'est elle que le corpus d'evaluation compare, et
-    une famille libre rendrait le taux de refus correct incalculable.
+    une famille libre rendrait le taux de refus correct incalculable. `message` est le libelle local
+    de cette famille — jamais le texte du modele.
     """
 
     status: Literal["rejected"] = "rejected"
     reason: str
     message: str
     model: str = ""
-    latency_ms: int = 0
+    latency_ms: int = Field(default=0, ge=0, le=2**31 - 1)
     tokens: ServiceTokens = Field(default_factory=ServiceTokens)
-    cost_usd: float = 0.0
+    cost_usd: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    policy_id: str = ""
+    judge: JudgeVerdict = "off"
 
 
 Reply = ConstraintReply | RejectedReply
@@ -168,8 +221,8 @@ class RefusalFamily:
     """Les familles de refus. Fermees, pour la meme raison que la grammaire l'est.
 
     Un modele qui invente sa propre famille de refus rend le tableau d'evaluation illisible : on ne
-    peut plus dire « refusee pour la bonne raison », seulement « refusee ». Le noeud `project` ramene
-    donc toute famille inconnue a `out_of_scope`.
+    peut plus dire « refusee pour la bonne raison », seulement « refusee ». Le noeud `self_check`
+    ramene donc toute famille que le modele n'a pas le droit de choisir a `out_of_scope`.
     """
 
     PREFERENCE = "preference_not_constraint"
@@ -180,6 +233,10 @@ class RefusalFamily:
     EMPTY = "empty_utterance"
     PROVIDER = "provider_unavailable"
     BUDGET = "budget_exhausted"
+    DEADLINE = "deadline_exceeded"
+    INCOMPATIBLE = "incompatible_contract"
+    INVALID_CONTEXT = "invalid_context"
+    JUDGE_VETO = "judge_veto"
 
     ALL = frozenset(
         {
@@ -191,5 +248,39 @@ class RefusalFamily:
             EMPTY,
             PROVIDER,
             BUDGET,
+            DEADLINE,
+            INCOMPATIBLE,
+            INVALID_CONTEXT,
+            JUDGE_VETO,
         }
     )
+
+    MODEL = frozenset({PREFERENCE, OUT_OF_SCOPE, UNGRAMMATICAL, UNKNOWN_SYMBOL, CONDITIONAL})
+    """Les familles qu'un modele a le droit de choisir. Les autres sont operationnelles : un modele
+    qui rendrait `budget_exhausted` ou `incompatible_contract` ferait croire a une panne qui n'a pas
+    eu lieu, et le jeu se replierait pour rien."""
+
+
+GENERIC_LABEL = "La consigne n'a pas pu etre traduite. Les instructions pre-ecrites restent disponibles."
+
+LABELS: dict[str, str] = {
+    RefusalFamily.PREFERENCE: "Cette consigne exprime une intention generale sans nommer d'action du jeu : elle ne devient pas une regle de plan.",
+    RefusalFamily.OUT_OF_SCOPE: "Cette phrase ne porte pas sur la mission.",
+    RefusalFamily.UNGRAMMATICAL: "Cette consigne porte sur la mission, mais aucune des cinq formes de regle ne l'ecrit.",
+    RefusalFamily.UNKNOWN_SYMBOL: "Cette consigne nomme un geste, un objet ou un lieu que le jeu ne connait pas.",
+    RefusalFamily.CONDITIONAL: "Une consigne qui depend de ce qu'on trouvera sur place ne s'ecrit pas comme une regle de plan.",
+    RefusalFamily.EMPTY: "Consigne vide.",
+    RefusalFamily.PROVIDER: "Le service de langage n'a pas pu joindre de modele.",
+    RefusalFamily.BUDGET: "Le plafond de depense du service est atteint.",
+    RefusalFamily.DEADLINE: "Le service n'a pas eu le temps de traduire la consigne.",
+    RefusalFamily.INCOMPATIBLE: "Le service et le jeu ne partagent pas la meme version du vocabulaire : traduction refusee.",
+    RefusalFamily.INVALID_CONTEXT: "Le contexte de partie envoye au service a ete refuse.",
+    RefusalFamily.JUDGE_VETO: "Le controle de fidelite a juge que la traduction trahissait la consigne.",
+}
+"""Miroir de `RefusalLabels` cote jeu. Le jeu affiche ses propres libelles de toute facon ; ceux-ci
+sont ce que lit un appelant qui n'est pas le jeu, et ils ne doivent rien au modele non plus."""
+
+
+def label(family: str) -> str:
+    """Le libelle local d'une famille, ou le libelle generique."""
+    return LABELS.get(family, GENERIC_LABEL)

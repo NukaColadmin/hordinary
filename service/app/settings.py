@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import math
 from urllib.parse import urlsplit
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 def _float(name: str, fallback: float) -> float:
@@ -28,8 +28,8 @@ def _int(name: str, fallback: int) -> int:
 class Settings:
     """Ce dont le service a besoin pour tourner. Immuable : relu au demarrage, jamais en cours."""
 
-    api_key: str = ""
-    service_token: str = ""
+    api_key: str = field(default="", repr=False)
+    service_token: str = field(default="", repr=False)
     model: str = "deepseek/deepseek-v4.1-flash"
     base_url: str = "https://openrouter.ai/api/v1"
 
@@ -75,11 +75,30 @@ class Settings:
     #: Une reprise, puis abandon (noeud `self_check`).
     self_check_retries: int = 1
 
+    #: Le delai de transport d'un appel au fournisseur. Il est en plus **borne au temps restant** de
+    #: la requete (livrable 18) : un appel ne dure jamais plus longtemps que ce qu'il reste au jeu
+    #: pour en lire la reponse.
     timeout_s: float = 20.0
+
+    #: La limite d'une requete entiere cote serveur, reprise comprise (livrable 18). Le `deadline_ms`
+    #: du client la raccourcit, il ne l'allonge jamais. Aucun appel n'est entame au-dela.
+    deadline_s: float = 8.0
+
+    #: Le montant reserve sur le plafond pour un appel dont le cout reste indetermine — fournisseur
+    #: en panne, cout absent ou invalide (livrable 18). Il reste reserve, et le coupe-circuit suspend
+    #: les appels suivants, jusqu'au redemarrage du service : aucun cout verifiable ne permet de le
+    #: rapprocher (voir `Budget`).
+    reserve_usd_per_call: float = 0.01
 
     def __post_init__(self):
         endpoint = urlsplit(self.base_url)
-        if endpoint.scheme != "https" or endpoint.hostname != "openrouter.ai" or endpoint.username or endpoint.password or endpoint.port not in (None, 443):
+        if (
+            endpoint.scheme != "https"
+            or endpoint.netloc not in ("openrouter.ai", "openrouter.ai:443")
+            or endpoint.path.rstrip("/") != "/api/v1"
+            or endpoint.query
+            or endpoint.fragment
+        ):
             raise ValueError("Le fournisseur doit utiliser HTTPS sur openrouter.ai.")
         if not math.isfinite(self.max_cost_usd) or self.max_cost_usd <= 0:
             raise ValueError("Le budget doit etre fini et positif.")
@@ -89,7 +108,13 @@ class Settings:
             raise ValueError("Temperature invalide.")
         if not 0 <= self.self_check_retries <= 1:
             raise ValueError("Au plus une reprise est autorisee.")
-        if self.service_token and (len(self.service_token) < 32 or len(self.service_token) > 256 or not self.service_token.isascii() or any(c.isspace() for c in self.service_token)):
+        if not math.isfinite(self.deadline_s) or not 0 < self.deadline_s <= 60:
+            raise ValueError("La limite d'une requete doit etre comprise entre 0 et 60 secondes.")
+        if not math.isfinite(self.reserve_usd_per_call) or not 0 < self.reserve_usd_per_call <= self.max_cost_usd:
+            raise ValueError("La reserve par appel doit etre positive et sous le plafond.")
+        if self.service_token and (
+            not 32 <= len(self.service_token) <= 256 or any(not "!" <= c <= "~" for c in self.service_token)
+        ):
             raise ValueError("Le jeton local doit contenir 32 a 256 caracteres ASCII sans espace.")
 
     @property
@@ -100,7 +125,7 @@ class Settings:
     @staticmethod
     def from_env(api_key_env: str = "OPENROUTER_API_KEY") -> "Settings":
         return Settings(
-            api_key=os.environ.get(api_key_env, ""),
+            api_key=os.environ.get(api_key_env, "").strip(),
             service_token=os.environ.get("HORDINARY_SERVICE_TOKEN", ""),
             model=os.environ.get("HORDINARY_MODEL", Settings.model),
             base_url=os.environ.get("HORDINARY_BASE_URL", Settings.base_url),
@@ -109,4 +134,6 @@ class Settings:
             reasoning=os.environ.get("HORDINARY_REASONING", Settings.reasoning),
             self_check_retries=_int("HORDINARY_SELF_CHECK_RETRIES", Settings.self_check_retries),
             timeout_s=_float("HORDINARY_TIMEOUT_S", Settings.timeout_s),
+            deadline_s=_float("HORDINARY_DEADLINE_S", Settings.deadline_s),
+            reserve_usd_per_call=_float("HORDINARY_RESERVE_USD_PER_CALL", Settings.reserve_usd_per_call),
         )

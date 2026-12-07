@@ -46,3 +46,7 @@ service/evals/results.md
 
 # Plan de tournage personnel ; le guide versionne est docs/enregistrer-la-demo.md.
 /PLAN-DEMO.md
+
+# Visuels LinkedIn et leurs generateurs : hors depot
+/service/evals/linkedin/
+/service/evals/*linkedin*.py

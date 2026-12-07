@@ -1,0 +1,85 @@
+diff --git a/Scripts/Game/GameRoot.cs b/Scripts/Game/GameRoot.cs
+index d7dbdf4..54ad1dd 100644
+--- a/Scripts/Game/GameRoot.cs
++++ b/Scripts/Game/GameRoot.cs
+@@ -830,12 +830,19 @@ public partial class GameRoot : Node2D
+ 
+         // Le domaine, les consignes pre-ecrites et le service de langage : ce qu'il faut a une carte
+         // blanche pour recevoir les consignes du joueur, par le meme panneau qu'au camp.
++        string? instructionReport = InstructionProbeReport(debrief);
+         _demoScreen.Configure(
+-            _demo, names, debrief, _lastScenario, _stageInstructions,
++            _demo, names, debrief, instructionReport is null ? _lastScenario : "carte_blanche", _stageInstructions,
+             _pddl, _presets, _config.Instructions, Translator());
+ 
+         _demoScreen.ScenarioChosen += BeginDemo;
+ 
++        if (instructionReport is not null)
++        {
++            RunInstructionProbe(_demoScreen, instructionReport);
++            return;
++        }
++
+         if (_autostart is not { } id) return;
+         _autostart = null;
+ 
+@@ -962,6 +969,7 @@ public partial class GameRoot : Node2D
+     private string DemoDebrief(DemoStage stage)
+     {
+         var scenario = stage.Scenario;
++        FinishInstructionProbe(scenario.Seed);
+         var report = _report ?? MissionReport.Of(_tracker, _band);
+ 
+         // Ce qui a ete joue, et non ce qui a ete demande : une consigne que la compilation a refusee
+@@ -1642,6 +1650,7 @@ public partial class GameRoot : Node2D
+     private void Watch(SurvivorAgent agent)
+     {
+         string who = agent.Survivor.Name;
++        WatchInstructionProbe(agent, who);
+ 
+         // Canal a part, et ferme par defaut : ce sont les details d'execution — chaque pas fait du
+         // bruit, chaque fouille dit ce qu'elle n'a pas trouve. Utile quand on cherche pourquoi une
+diff --git a/Scripts/UI/InstructionPanel.cs b/Scripts/UI/InstructionPanel.cs
+index e6cdade..fc40220 100644
+--- a/Scripts/UI/InstructionPanel.cs
++++ b/Scripts/UI/InstructionPanel.cs
+@@ -58,6 +58,23 @@ public partial class InstructionPanel : VBoxContainer
+ 
+     public event Action? Changed;
+ 
++    // Adaptation de mesure de la référence. Les réponses et ajouts suivent le code d'origine.
++    public event Action<string, string>? Shown;
++
++    public sealed record ProbeProposal(string Constraint, string Source);
++    public ProbeProposal? Proposal => null;
++
++    public void SubmitText(string text)
++    {
++        _entry.Text = text;
++        _entry.EmitSignal(LineEdit.SignalName.TextSubmitted, _entry.Text);
++    }
++
++    public void TogglePreset(string id, bool on)
++    {
++        if (_toggles.TryGetValue(id, out var toggle)) toggle.ButtonPressed = on;
++    }
++
+     /// <summary>La demonstration privilegie la saisie ; les exemples se deploient a la demande.</summary>
+     public bool Compact { get; set; }
+ 
+@@ -295,6 +312,7 @@ public partial class InstructionPanel : VBoxContainer
+                 : outcome.Reason;
+ 
+             _verdict.AddThemeColorOverride("font_color", outcome.Fallback ? Warn : Bad);
++            Shown?.Invoke(outcome.Fallback ? "repli" : "refus", _verdict.Text);
+             Changed?.Invoke();
+             return;
+         }
+@@ -344,6 +362,7 @@ public partial class InstructionPanel : VBoxContainer
+             _verdict.AddThemeColorOverride("font_color", Good);
+         }
+ 
++        if (entry is not null) Shown?.Invoke(entry.Accepted ? "applique" : "refus", _verdict.Text);
+         Refresh();
+         Changed?.Invoke();
+     }

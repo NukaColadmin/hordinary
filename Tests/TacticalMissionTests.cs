@@ -341,8 +341,13 @@ public class TacticalMissionTests
             Assert.DoesNotContain("(:constraints", compiled, StringComparison.Ordinal);
             Assert.Contains("(:constraints", declared, StringComparison.Ordinal);
 
-            // La phrase du joueur est en tete des deux : le fichier doit pouvoir s'ouvrir seul.
-            Assert.All([compiled, declared], text => Assert.Contains("; Ne cassez aucune vitre.", text, StringComparison.Ordinal));
+            Assert.All([compiled, declared], text =>
+            {
+                Assert.Contains("; forbid(BreakWindow)", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("Ne cassez aucune vitre.", text, StringComparison.Ordinal);
+            });
+            Assert.Equal("Ne cassez aucune vitre.", instructions.Log.Entries[0].Utterance);
+            Assert.DoesNotContain("Ne cassez aucune vitre.", instructions.Log.ToString(), StringComparison.Ordinal);
 
             // Et ce que la contrainte a fait s'y lit : le schema retire n'y est plus.
             Assert.DoesNotContain("(:action BreakWindow", compiled, StringComparison.Ordinal);
