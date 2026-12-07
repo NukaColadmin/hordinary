@@ -730,15 +730,23 @@ def evaluate(model: str, *, ablation: str, digest, shots: int, dry: bool,
         provider = OpenRouterProvider(settings)
 
     observed = ObservedProvider(provider)
-    budget = Budget(ceiling=ceiling, max_calls=max_calls, reserve=settings.reserve_usd_per_call)
+    # La reference A (c3ca59c) precede la reserve du livrable 18 : son `Budget` n'a ni `reserve` ni
+    # `reserved`, et ses `Settings` pas de `reserve_usd_per_call`. Lui passer le contrat de B faisait
+    # tomber la condition A au premier cas ; elle se mesure donc sans reserve, comme elle a ete livree.
+    reserving = hasattr(settings, "reserve_usd_per_call")
+    budget = (Budget(ceiling=ceiling, max_calls=max_calls, reserve=settings.reserve_usd_per_call) if reserving
+              else Budget(ceiling=ceiling, max_calls=max_calls))
     compiled = build(observed, budget, settings)
+
+    def reserved() -> float:
+        return getattr(budget, "reserved", 0.0)
 
     def record_open() -> None:
         # Le point de reprise contient l'appel qui part, avec sa reserve, avant le transport.
         report.open_calls = observed.calls
         report.open_cost_usd = observed.cost
         report.open_unknown_cost_calls = observed.unknown_cost_calls + int(observed.in_transport)
-        report.reserved_usd = budget.reserved + (budget.reserve if observed.in_transport else 0.0)
+        report.reserved_usd = reserved() + (budget.reserve if reserving and observed.in_transport else 0.0)
         if on_progress:
             on_progress(report)
 
@@ -781,7 +789,7 @@ def evaluate(model: str, *, ablation: str, digest, shots: int, dry: bool,
         report.calls += observed.calls
         report.open_calls = report.open_unknown_cost_calls = 0
         report.open_cost_usd = 0.0
-        report.reserved_usd = budget.reserved
+        report.reserved_usd = reserved()
 
         if observed.unknown_cost_calls or budget.uncertain:
             report.incomplete_reason = "Facturation inconnue ou panne fournisseur : passage interrompu."
