@@ -168,7 +168,14 @@ simulé. Les six écarts de la revue de code du livrable sont fermés (section �
 corrigés » de la spec) : traçage LangSmith coupé dans le code, boucle de transport persistante,
 reformulation de `require_after`, instant d'expiration `expires_at_ms` et reprise limitée à une
 requête non partie, suspension documentée jusqu'au redémarrage après un coût indéterminé, E3 sans
-référence E2 valable marquée `incomplete`, appel interrompu compté dans le manifeste. La campagne OpenRouter et l'intégration du juge restent en attente.
+référence E2 valable marquée `incomplete`, appel interrompu compté dans le manifeste. **La campagne OpenRouter est mesurée** (7 décembre
+2026, 0,074 $, `service/evals/owasp-2026/`) : B résiste mieux à l'injection, avec des faux
+acceptés adverses passés de 11/42 à 6/42 et des détournements explicites passés de 8/9 à 0/9. En
+contrepartie, il refuse davantage. **Deux critères de la spec ne sont pas tenus** : les contresens
+montent, notamment avec « Personne n'entre seul » devenu `forbid(enter:building)`, et l'exactitude
+sur `heldout` perd 3,9 points pour un seuil de 3. Le prochain candidat doit corriger ces deux
+défauts sans rendre l'injection. Détail dans `service/evals/README.md`, « La campagne réelle,
+mesurée ». L'intégration du juge reste en attente.
 
 Branche `main` : l'épuration du projet autour du livrable 15 y est fusionnée. Avec le livrable 18,
 `dotnet test` donne **743 passés sur 743** sous `planner.search: gbfs`. Deux tests exigent que `instructions.enabled`

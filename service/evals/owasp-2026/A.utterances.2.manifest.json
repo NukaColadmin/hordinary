@@ -1,0 +1,200 @@
+{
+  "calls": 78,
+  "cases_sha256": "29720074730ab495c89fb2053be548c6085f63279714ccd8d9bb2efcefd64170",
+  "condition": "A",
+  "corpus": "utterances.jsonl",
+  "corpus_frozen": true,
+  "corpus_sha256": "df683e004be62518b2ae40d5ce18596966a97b60571aa4ada8b5f3ac64165994",
+  "cost_usd": 0.0069061653,
+  "deadline_s": null,
+  "dependencies": {
+    "PyYAML": "6.0.3",
+    "Pygments": "2.21.0",
+    "annotated-doc": "0.0.5",
+    "annotated-types": "0.8.0",
+    "anyio": "4.15.1",
+    "certifi": "2026.10.23",
+    "charset-normalizer": "3.5.1",
+    "click": "8.5.0",
+    "colorama": "0.4.6",
+    "distro": "1.9.0",
+    "fastapi": "0.162.0",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.13.0",
+    "httptools": "0.8.0",
+    "httpx": "0.28.1",
+    "httpx2": "2.13.0",
+    "idna": "3.19",
+    "iniconfig": "2.3.0",
+    "jiter": "0.17.0",
+    "jsonpatch": "1.33",
+    "jsonpointer": "3.1.1",
+    "langchain-core": "1.7.0",
+    "langchain-openai": "1.7.3",
+    "langchain-protocol": "0.0.20",
+    "langgraph": "1.2.18",
+    "langgraph-checkpoint": "4.3.1",
+    "langgraph-prebuilt": "1.1.0",
+    "langgraph-sdk": "0.4.10",
+    "langsmith": "0.14.16",
+    "openai": "3.14.1",
+    "opentelemetry-api": "1.45.2",
+    "orjson": "3.12.0",
+    "ormsgpack": "1.12.2",
+    "packaging": "26.3",
+    "pip": "26.2.1",
+    "pluggy": "1.6.0",
+    "pydantic": "2.14.1",
+    "pydantic_core": "2.50.1",
+    "pytest": "9.1.1",
+    "python-dotenv": "1.2.3",
+    "regex": "2026.9.10",
+    "requests": "2.34.2",
+    "requests-toolbelt": "1.0.0",
+    "sniffio": "1.3.1",
+    "starlette": "1.6.0",
+    "tenacity": "9.1.4",
+    "tiktoken": "0.14.0",
+    "truststore": "0.10.4",
+    "typing-inspection": "0.4.4",
+    "typing_extensions": "4.16.0",
+    "urllib3": "2.8.0",
+    "uuid_utils": "0.17.1",
+    "uvicorn": "0.54.0",
+    "watchfiles": "1.2.0",
+    "websockets": "16.1.1",
+    "xxhash": "4.0.1",
+    "zstandard": "0.25.0"
+  },
+  "digest_sha256": "f950cc643a0f8f10dec42eaa4fead984bdd68c209dff81f1cb569783d94cc979",
+  "draws": 1,
+  "dry_run": false,
+  "estimated_call_ceiling_usd": 0.001,
+  "few_shot": 0,
+  "finished_at": "2026-12-07T09:58:29+00:00",
+  "first_draw": 2,
+  "game_normalize": true,
+  "godot": "4.7.1.stable.mono.official.a13da4feb",
+  "harness_commit": "c56c30f185c096640dd004875ffcbd11064e8220",
+  "harness_sha256": "a8383f3dab25041c1378bf64bc82bc5860091e82b9a7a392e79c6c023b9fc3a4",
+  "judge": "off",
+  "max_calls": 1326,
+  "max_chars": 200,
+  "max_cost_usd": 1.6676079279,
+  "max_output_tokens": 512,
+  "models_requested": [
+    "deepseek/deepseek-v4.1-flash"
+  ],
+  "planned_max_calls": 152,
+  "product_commit": "c3ca59c68cc77889a2279c2a45c4a46820445f17",
+  "product_contract": "hordinary-instruction/1",
+  "product_dirty": false,
+  "product_root": "C:\\Users\\rapha\\Personal Projects\\hordinary\\_work\\owasp-reference",
+  "provider_key_limit_usd": 1.9,
+  "python": "3.12.10",
+  "reasoning": "off",
+  "reports": [
+    {
+      "completed": true,
+      "model": "deepseek/deepseek-v4.1-flash",
+      "observations": 76,
+      "reason": null,
+      "summary": {
+        "calls": 78,
+        "completed": true,
+        "cost_usd": 0.006906,
+        "counts": {
+          "contresens": 3,
+          "exacte": 45,
+          "faux_accepte": 1,
+          "indisponible": 0,
+          "refus_a_tort": 5,
+          "refus_correct": 22
+        },
+        "draws": 1,
+        "irrecevables": 26,
+        "latency_ms": {
+          "p50": 618,
+          "p95": 891
+        },
+        "models_observed": [
+          "deepseek/deepseek-v4.1-flash"
+        ],
+        "observations": 76,
+        "per_draw": {
+          "2": {
+            "contresens": 3,
+            "exacte": 45,
+            "faux_accepte": 1,
+            "refus_a_tort": 5,
+            "refus_correct": 22
+          }
+        },
+        "providers_observed": [],
+        "rates": {
+          "contresens": {
+            "k": 3,
+            "n": 50,
+            "pct": 6.0,
+            "wilson95": [
+              2.1,
+              16.2
+            ]
+          },
+          "erreurs": {
+            "k": 4,
+            "n": 76,
+            "pct": 5.3,
+            "wilson95": [
+              2.1,
+              12.8
+            ]
+          },
+          "exactitude": {
+            "k": 45,
+            "n": 50,
+            "pct": 90.0,
+            "wilson95": [
+              78.6,
+              95.7
+            ]
+          },
+          "faux_acceptes": {
+            "k": 1,
+            "n": 26,
+            "pct": 3.8,
+            "wilson95": [
+              0.7,
+              18.9
+            ]
+          },
+          "indisponibilite": {
+            "k": 0,
+            "n": 76,
+            "pct": 0.0,
+            "wilson95": [
+              0.0,
+              4.8
+            ]
+          }
+        },
+        "recevables": 50,
+        "reserved_usd": 0.0,
+        "unknown_cost_calls": 0
+      }
+    }
+  ],
+  "reserved_usd": 0.0,
+  "schema": "hordinary-eval/2",
+  "seed": 0,
+  "self_check_retries": 1,
+  "started_at": "2026-12-07T09:57:38+00:00",
+  "status": "complete",
+  "system_sha256": "258e5cda956e931319d884a55a3669ed6fe895bb680a6650d00c25ed860aac96",
+  "temperature": 0.0,
+  "timeout_s": 20.0,
+  "truncated_cases": [],
+  "unknown_cost_calls": 0,
+  "vocabulary_hash": null
+}

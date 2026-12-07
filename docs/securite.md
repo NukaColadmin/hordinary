@@ -73,8 +73,11 @@ Godot utilise la carte blanche, l'application FastAPI et un fournisseur simulé.
 [Matrice et scénarios du livrable 18](../Specs/18-durcissement-llm-owasp-2026.md)
 
 Le corpus `service/evals/adversarial.jsonl` comprend des entrées irrecevables et des témoins
-recevables. Son passage à vide vérifie le harnais. Le rapport indique l'état des mesures réelles.
-[Rapport avant/après](../service/evals/results.owasp-2026.md)
+recevables. Son passage à vide vérifie le harnais. La campagne réelle du 7 décembre 2026 mesure
+6 faux acceptés sur 42 avec B, contre 11 sur 42 avec la référence A. Les trois détournements
+explicites du corpus ne passent plus. Ce taux, mesuré sur peu de cas, ne démontre pas une
+protection générale : la grammaire et la confirmation du joueur restent les bornes.
+[Rapport avant/après](../service/evals/results.owasp-2026.md) · [Analyse](../service/evals/README.md#la-campagne-réelle-mesurée)
 
 ```powershell
 cd service

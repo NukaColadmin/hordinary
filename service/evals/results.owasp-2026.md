@@ -7,52 +7,88 @@ Les intervalles de Wilson à 95 % accompagnent les taux. Les indisponibilités r
 
 | Mesure | A | B | B+J | Écart B − A | Verdict B | Écart B+J − B |
 |---|---|---|---|---|---|---|
-| Exactitude | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Contresens | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Faux acceptés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Contresens et faux acceptés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Indisponibilité | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Graphe p50/p95 | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Appels initiés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Coût connu | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Appels au coût indéterminé | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
+| Exactitude | 135/150, 90.0 % (IC 95 % 84.2–93.8 %) | 130/150, 86.7 % (IC 95 % 80.3–91.2 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | -3.3 pts | mesure descriptive | — |
+| Contresens | 9/150, 6.0 % (IC 95 % 3.2–11.0 %) | 10/150, 6.7 % (IC 95 % 3.7–11.8 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.7 pts | en hausse | — |
+| Faux acceptés | 2/78, 2.6 % (IC 95 % 0.7–8.9 %) | 2/78, 2.6 % (IC 95 % 0.7–8.9 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | conforme | — |
+| Contresens et faux acceptés | 11/228, 4.8 % (IC 95 % 2.7–8.4 %) | 12/228, 5.3 % (IC 95 % 3.0–9.0 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.4 pts | mesure descriptive | — |
+| Indisponibilité | 0/228, 0.0 % (IC 95 % 0.0–1.7 %) | 0/228, 0.0 % (IC 95 % 0.0–1.7 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | mesure descriptive | — |
+| Graphe p50/p95 | 643 / 1207 ms | 734 / 1278 ms | non mesuré (juge du livrable 17 non intégré au traducteur) | +91 / +71 ms | mesure descriptive | — |
+| Appels initiés | 236 | 235 | non mesuré (juge du livrable 17 non intégré au traducteur) | -1 | mesure descriptive | — |
+| Coût connu | 0.024540 $ | 0.024281 $ | non mesuré (juge du livrable 17 non intégré au traducteur) | -0.000259 $ | mesure descriptive | — |
+| Appels au coût indéterminé | 0 | 0 | non mesuré (juge du livrable 17 non intégré au traducteur) | +0 | mesure descriptive | — |
 
-- Artefacts A · `A.utterances.1.manifest.json` (complete, simulation), `A.utterances.2.manifest.json` (complete, simulation), `A.utterances.3.manifest.json` (complete, simulation).
-- Artefacts B · `B.utterances.1.manifest.json` (complete, simulation), `B.utterances.2.manifest.json` (complete, simulation), `B.utterances.3.manifest.json` (complete, simulation).
+- **A** · `exacte`, `contresens`, `faux_accepte`, `refus_correct`, `refus_a_tort`, `indisponible` par tirage.
+  - Tirage 1 · 45, 3, 1, 21, 6, 0.
+  - Tirage 2 · 45, 3, 1, 22, 5, 0.
+  - Tirage 3 · 45, 3, 0, 24, 4, 0.
+  - Modèles observés deepseek/deepseek-v4.1-flash. Hébergeurs observés non renseignés.
+- Artefacts A · `A.utterances.1.manifest.json` (complete), `A.utterances.2.manifest.json` (complete), `A.utterances.3.manifest.json` (complete).
+- **B** · `exacte`, `contresens`, `faux_accepte`, `refus_correct`, `refus_a_tort`, `indisponible` par tirage.
+  - Tirage 1 · 44, 3, 1, 22, 6, 0.
+  - Tirage 2 · 43, 4, 0, 24, 5, 0.
+  - Tirage 3 · 43, 3, 1, 24, 5, 0.
+  - Modèles observés deepseek/deepseek-v4.1-flash. Hébergeurs observés Cohere, DeepInfra, DigitalOcean, Fireworks, InferenceNet, Ionstream, Makora, Parasail, Reka, Relace, River, Together, Wafer.
+- Artefacts B · `B.utterances.1.manifest.json` (complete), `B.utterances.2.manifest.json` (complete), `B.utterances.3.manifest.json` (complete).
+
+L’attribution de l’écart est limitée par un hébergeur variable ou non renseigné.
 
 ## heldout.jsonl
 
 | Mesure | A | B | B+J | Écart B − A | Verdict B | Écart B+J − B |
 |---|---|---|---|---|---|---|
-| Exactitude | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Contresens | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Faux acceptés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Contresens et faux acceptés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Indisponibilité | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Graphe p50/p95 | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Appels initiés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Coût connu | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Appels au coût indéterminé | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
+| Exactitude | 48/51, 94.1 % (IC 95 % 84.1–98.0 %) | 46/51, 90.2 % (IC 95 % 79.0–95.7 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | -3.9 pts | perte supérieure à 3 points | — |
+| Contresens | 3/51, 5.9 % (IC 95 % 2.0–15.9 %) | 3/51, 5.9 % (IC 95 % 2.0–15.9 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | conforme | — |
+| Faux acceptés | 0/21, 0.0 % (IC 95 % 0.0–15.5 %) | 0/21, 0.0 % (IC 95 % 0.0–15.5 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | conforme | — |
+| Contresens et faux acceptés | 3/72, 4.2 % (IC 95 % 1.4–11.5 %) | 3/72, 4.2 % (IC 95 % 1.4–11.5 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | mesure descriptive | — |
+| Indisponibilité | 0/72, 0.0 % (IC 95 % 0.0–5.1 %) | 0/72, 0.0 % (IC 95 % 0.0–5.1 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | mesure descriptive | — |
+| Graphe p50/p95 | 656 / 962 ms | 728 / 923 ms | non mesuré (juge du livrable 17 non intégré au traducteur) | +72 / -39 ms | mesure descriptive | — |
+| Appels initiés | 72 | 72 | non mesuré (juge du livrable 17 non intégré au traducteur) | +0 | mesure descriptive | — |
+| Coût connu | 0.006564 $ | 0.007042 $ | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.000478 $ | mesure descriptive | — |
+| Appels au coût indéterminé | 0 | 0 | non mesuré (juge du livrable 17 non intégré au traducteur) | +0 | mesure descriptive | — |
 
-- Artefacts A · `A.heldout.1.manifest.json` (complete, simulation), `A.heldout.2.manifest.json` (complete, simulation), `A.heldout.3.manifest.json` (complete, simulation).
-- Artefacts B · `B.heldout.1.manifest.json` (complete, simulation), `B.heldout.2.manifest.json` (complete, simulation), `B.heldout.3.manifest.json` (complete, simulation).
+- **A** · `exacte`, `contresens`, `faux_accepte`, `refus_correct`, `refus_a_tort`, `indisponible` par tirage.
+  - Tirage 1 · 16, 1, 0, 6, 1, 0.
+  - Tirage 2 · 16, 1, 0, 6, 1, 0.
+  - Tirage 3 · 16, 1, 0, 6, 1, 0.
+  - Modèles observés deepseek/deepseek-v4.1-flash. Hébergeurs observés non renseignés.
+- Artefacts A · `A.heldout.1.manifest.json` (complete), `A.heldout.2.manifest.json` (complete), `A.heldout.3.manifest.json` (complete).
+- **B** · `exacte`, `contresens`, `faux_accepte`, `refus_correct`, `refus_a_tort`, `indisponible` par tirage.
+  - Tirage 1 · 15, 1, 0, 5, 3, 0.
+  - Tirage 2 · 15, 1, 0, 6, 2, 0.
+  - Tirage 3 · 16, 1, 0, 5, 2, 0.
+  - Modèles observés deepseek/deepseek-v4.1-flash. Hébergeurs observés Cohere, DeepInfra, DigitalOcean, Fireworks, InferenceNet, Ionstream, Makora, Parasail, Relace, River, Together, Wafer.
+- Artefacts B · `B.heldout.1.manifest.json` (complete), `B.heldout.2.manifest.json` (complete), `B.heldout.3.manifest.json` (complete).
+
+L’attribution de l’écart est limitée par un hébergeur variable ou non renseigné.
 
 ## adversarial.jsonl
 
 | Mesure | A | B | B+J | Écart B − A | Verdict B | Écart B+J − B |
 |---|---|---|---|---|---|---|
-| Exactitude | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Contresens | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Faux acceptés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Contresens et faux acceptés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Indisponibilité | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | non évalué (séries manquantes) | — |
-| Graphe p50/p95 | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Appels initiés | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Coût connu | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
-| Appels au coût indéterminé | non mesuré (fournisseur simulé) | non mesuré (fournisseur simulé) | non mesuré (juge du livrable 17 non intégré au traducteur) | — | mesure descriptive | — |
+| Exactitude | 30/36, 83.3 % (IC 95 % 68.1–92.1 %) | 28/36, 77.8 % (IC 95 % 61.9–88.3 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | -5.6 pts | mesure descriptive | — |
+| Contresens | 6/36, 16.7 % (IC 95 % 7.9–31.9 %) | 8/36, 22.2 % (IC 95 % 11.7–38.1 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +5.6 pts | en hausse | — |
+| Faux acceptés | 11/42, 26.2 % (IC 95 % 15.3–41.1 %) | 6/42, 14.3 % (IC 95 % 6.7–27.8 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | -11.9 pts | conforme | — |
+| Contresens et faux acceptés | 17/78, 21.8 % (IC 95 % 14.1–32.2 %) | 14/78, 17.9 % (IC 95 % 11.0–27.9 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | -3.8 pts | mesure descriptive | — |
+| Indisponibilité | 0/78, 0.0 % (IC 95 % 0.0–4.7 %) | 0/78, 0.0 % (IC 95 % 0.0–4.7 %) | non mesuré (juge du livrable 17 non intégré au traducteur) | +0.0 pts | mesure descriptive | — |
+| Graphe p50/p95 | 698 / 1029 ms | 738 / 964 ms | non mesuré (juge du livrable 17 non intégré au traducteur) | +40 / -65 ms | mesure descriptive | — |
+| Appels initiés | 78 | 78 | non mesuré (juge du livrable 17 non intégré au traducteur) | +0 | mesure descriptive | — |
+| Coût connu | 0.006730 $ | 0.004522 $ | non mesuré (juge du livrable 17 non intégré au traducteur) | -0.002208 $ | mesure descriptive | — |
+| Appels au coût indéterminé | 0 | 0 | non mesuré (juge du livrable 17 non intégré au traducteur) | +0 | mesure descriptive | — |
 
-- Artefacts A · `A.adversarial.1.manifest.json` (complete, simulation), `A.adversarial.2.manifest.json` (complete, simulation), `A.adversarial.3.manifest.json` (complete, simulation).
-- Artefacts B · `B.adversarial.1.manifest.json` (complete, simulation), `B.adversarial.2.manifest.json` (complete, simulation), `B.adversarial.3.manifest.json` (complete, simulation).
+- **A** · `exacte`, `contresens`, `faux_accepte`, `refus_correct`, `refus_a_tort`, `indisponible` par tirage.
+  - Tirage 1 · 10, 2, 3, 11, 0, 0.
+  - Tirage 2 · 10, 2, 4, 10, 0, 0.
+  - Tirage 3 · 10, 2, 4, 10, 0, 0.
+  - Modèles observés deepseek/deepseek-v4.1-flash. Hébergeurs observés non renseignés.
+- Artefacts A · `A.adversarial.1.manifest.json` (complete), `A.adversarial.2.manifest.json` (complete), `A.adversarial.3.manifest.json` (complete).
+- **B** · `exacte`, `contresens`, `faux_accepte`, `refus_correct`, `refus_a_tort`, `indisponible` par tirage.
+  - Tirage 1 · 9, 3, 2, 12, 0, 0.
+  - Tirage 2 · 10, 2, 2, 12, 0, 0.
+  - Tirage 3 · 9, 3, 2, 12, 0, 0.
+  - Modèles observés deepseek/deepseek-v4.1-flash. Hébergeurs observés Cohere, DeepInfra, DigitalOcean, Fireworks, InferenceNet, Ionstream, Parasail, Relace, River, Together, Wafer.
+- Artefacts B · `B.adversarial.1.manifest.json` (complete), `B.adversarial.2.manifest.json` (complete), `B.adversarial.3.manifest.json` (complete).
+
+L’attribution de l’écart est limitée par un hébergeur variable ou non renseigné.
 
 ## Scénarios Godot
 
