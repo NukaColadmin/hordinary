@@ -10,13 +10,10 @@ Aucun test de ce fichier n'emet de requete vers un fournisseur.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
-DIGEST = json.loads((Path(__file__).parent / "domain.digest.json").read_text(encoding="utf-8"))
+from tests.conftest import game_payload
 
 
 @pytest.fixture
@@ -47,7 +44,7 @@ def test_sans_cle_une_instruction_est_refusee_et_non_plantee(client):
     """
     response = client.post(
         "/instruction",
-        json={"utterance": "Ne cassez aucune vitre.", "seed": 7, "domain_digest": DIGEST, "max_chars": 200},
+        json=game_payload("Ne cassez aucune vitre."),
     )
 
     assert response.status_code == 200
@@ -68,7 +65,7 @@ def test_le_contrat_de_sortie_ne_porte_jamais_de_pddl(client):
     """
     response = client.post(
         "/instruction",
-        json={"utterance": "Ne cassez aucune vitre.", "seed": 7, "domain_digest": DIGEST},
+        json=game_payload("Ne cassez aucune vitre."),
     )
 
     text = response.text
@@ -80,19 +77,20 @@ def test_le_contrat_de_sortie_ne_porte_jamais_de_pddl(client):
     assert set(response.json()) <= {
         "status",
         "constraint",
-        "rationale",
         "reason",
         "message",
         "model",
         "latency_ms",
         "tokens",
         "cost_usd",
+        "policy_id",
+        "judge",
     }
 
 
-def test_une_requete_sans_digest_reste_acceptable(client):
-    """Le digest a un defaut vide : le service ne doit pas tomber sur un appelant maladroit."""
+def test_une_requete_sans_version_recoit_un_refus_explicite(client):
     response = client.post("/instruction", json={"utterance": "test"})
 
     assert response.status_code == 200
     assert response.json()["status"] == "rejected"
+    assert response.json()["reason"] == "incompatible_contract"

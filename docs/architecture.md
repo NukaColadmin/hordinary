@@ -20,6 +20,7 @@ La specification complete est dans [`Specs/`](Specs/00-INDEX.md), decoupee en hu
 | 8 — Interface et boucle complete | fait |
 | 11 — Objets, armes et economie du camp | fait (code, tests et tuiles ; rendu a verifier dans l'editeur) |
 | 15 — Instructions tactiques | fait ; portillon 3 eprouve contre Fast Downward (Docker), VAL et le tableau des modeles restants |
+| 18 — Durcissement de la traduction | Proposition, confirmation, échéance unique et vocabulaire versionné. [Preuves locales et campagne](../Specs/18-durcissement-llm-owasp-2026.md). |
 | 16 — Missions aleatoires et recompenses | fait |
 | G — Export PDDL | fait |
 
@@ -2003,9 +2004,11 @@ un defaut.
 
 La saisie accepte deux choses selon `instructions.enabled`, et **une seule ligne de code les
 distingue**. Service coupe — le cas livre — elle attend une contrainte de la grammaire fermee.
-Service actif, elle attend du francais et le fait traduire. Dans les deux cas c'est le portillon 1
-qui tranche, sur le meme texte : traduire ne donne aucun droit supplementaire, et la phrase d'un
-joueur n'a pas plus de credit que celle d'un modele.
+Service actif, elle soumet la phrase au traducteur. Le panneau commun au camp et à la carte
+blanche affiche la phrase, la contrainte et sa reformulation déterministe. `InstructionProposals`
+associe chaque soumission à un ticket. Modifier la phrase, changer de contexte ou annuler rend ce
+ticket caduc. **Appliquer** revalide et compile la proposition dans le contexte courant. Les
+consignes prédéfinies et la grammaire fermée suivent directement les portillons du jeu.
 
 ### Le service de langage
 
@@ -2017,8 +2020,9 @@ Le decoupage cote jeu est le point qui merite d'etre retenu :
 
 | | |
 |---|---|
-| `Hordinary.Core/AI/Instructions/InstructionBroker` | **toutes** les decisions : cache, plafond de depense, delai, reprise, portillon 1 sur la reponse, repli sur les instructions pre-ecrites |
-| `Scripts/Instructions/InstructionClient.cs` | le transport HTTP, et rien d'autre — une vingtaine de lignes qu'aucune logique n'habite |
+| `Hordinary.Core/AI/Instructions/InstructionBroker` | Cache, plafond de dépense, échéance et validation de la réponse. |
+| `Hordinary.Core/AI/Instructions/InstructionWire` | Lecture bornée et décodage du flux. |
+| `Scripts/Instructions/InstructionClient.cs` | Transport HTTP et interrogation de `/health`. |
 
 Le transport est un **delegue** (`InstructionTransport`), ce qui est ce qui permet au courtier de
 vivre dans le coeur. L'invariant « `Hordinary.Core` ne reference aucun client HTTP » cesse donc d'etre
@@ -2026,16 +2030,16 @@ une discipline : il n'y a pas d'endroit ou en mettre un. En retour, chaque decis
 reseau — `Tests/InstructionServiceTests` eprouve un service muet, un service bavard, un service qui
 invente un predicat, un plafond atteint, un cache qui resserre, sans ouvrir une connexion.
 
-Le **digest** de domaine est le second point. Il est derive du `PddlDomain` par le jeu et envoye a
-chaque requete ; le service ne fait que le lire. Service et portillon 1 lisent donc la meme source de
-verite sur ce qui est nommable, et un symbole que le modele a vu dans son contexte ne peut pas etre
-un symbole que la grammaire refuse ensuite. `service/tests/domain.digest.json` est genere par
-`Tests/PddlArtifactsTests` et versionne, pour que les tests Python n'aient pas a se reecrire un
-vocabulaire — c'est-a-dire exactement ce que le digest existe pour supprimer.
+`PddlArtifactsTests` aligne `service/app/domain/vocabulary.json` sur le domaine du jeu. La requête
+donne la version, l'empreinte et le contexte dynamique. Le service refuse un vocabulaire
+incompatible et valide le contexte avant l'appel. Le cache associe la phrase normalisée, la
+graine, le contexte et la politique effective. Le jeu peut reprendre une traduction en cache
+si la politique est connue et concordante. L'ajout passe par le même bouton de confirmation.
 
-Le determinisme du jeu ne vient jamais du modele. Il vient de deux choses : le cache
-`(phrase normalisee, graine, empreinte du domaine)`, et le fait qu'une contrainte acceptee est figee
-dans la mission. Rejouer ne reinterroge aucun modele.
+L'échéance de 8 s couvre la soumission jusqu'au verdict, y compris le transport et la lecture.
+Le fournisseur peut facturer un appel déjà parti. Le service conserve une réserve tant que son
+coût reste inconnu. L'évolution du plan dépend des contraintes confirmées et compilées dans
+`GameRoot.Instruct`. Le pilote headless compare le domaine, les contraintes et les plans effectifs.
 
 ### Limites assumees
 

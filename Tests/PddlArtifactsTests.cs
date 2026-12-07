@@ -59,21 +59,22 @@ public class PddlArtifactsTests
         => Check(Path.Combine(ToolsDirectory, "domain.pddl"), PddlWriter.Render(Exported));
 
     /// <summary>
-    /// Le digest que le service de langage recoit, versionne sous <c>service/tests/</c>.
+    /// Le vocabulaire statique du service de langage, versionne sous <c>service/app/domain/</c> et
+    /// embarque dans son image (livrable 18).
     ///
     /// <para>
-    /// Il est ici pour une raison qui n'est pas la commodite : les tests Python du service ont besoin
-    /// d'un vocabulaire, et le leur faire ecrire a la main aurait recree exactement ce que le digest
-    /// existe pour supprimer — une seconde liste de symboles, qui prend du retard sur le domaine sans
-    /// que rien ne le signale. Le fichier est rendu <b>par le jeu</b> et compare ici ; le service ne
-    /// fait que le lire. Changer le domaine sans regenerer casse cette assertion avant de casser une
-    /// demonstration.
+    /// Il etait envoye par le jeu a chaque requete, glossaire compris, et le service le donnait au
+    /// modele tel quel : un appelant qui n'etait pas le jeu pouvait reecrire le sens d'un symbole
+    /// (LLM05). Il est desormais <b>empaquete avec le service</b>, et la requete n'en cite que
+    /// l'empreinte. Le fichier est rendu <b>par le jeu</b> et compare ici ; le service et ses tests ne
+    /// font que le lire. Changer le domaine — ou une definition du glossaire — sans regenerer casse
+    /// cette assertion avant de faire refuser toutes les requetes pour version incompatible.
     /// </para>
     /// </summary>
     [Fact]
-    public void Le_digest_du_service_est_a_jour()
+    public void Le_vocabulaire_du_service_est_a_jour()
         => Check(
-            Path.Combine(DemoMap.RepositoryRoot, "service", "tests", "domain.digest.json"),
+            Path.Combine(DemoMap.RepositoryRoot, "service", "app", "domain", "vocabulary.json"),
             DomainDigest.From(Exported).ToJson(indented: true));
 
     /// <summary>

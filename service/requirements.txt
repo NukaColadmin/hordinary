@@ -94,7 +94,9 @@ langgraph-sdk==0.4.10
     #   -r requirements.in
     #   langgraph
 langsmith==0.14.16
-    # via langchain-core
+    # via
+    #   -r requirements.in
+    #   langchain-core
 openai==3.14.1
     # via langchain-openai
 opentelemetry-api==1.45.2

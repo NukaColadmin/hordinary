@@ -16,6 +16,9 @@ namespace Hordinary.AI.Instructions;
 /// </summary>
 public sealed record InstructionSettings
 {
+    private const int SubmissionDeadlineMs = 8000;
+    private const int ResponseLimitBytes = 64 * 1024;
+
     /// <summary>Appel a un modele de langage pour traduire une phrase libre. Les contraintes fonctionnent sans.</summary>
     public bool Enabled { get; init; }
 
@@ -72,6 +75,12 @@ public sealed record InstructionSettings
     public string Endpoint { get; init; } = "http://127.0.0.1:8001/instruction";
 
     /// <summary>
+    /// L'echeance d'une traduction, <b>comptee depuis la soumission</b> et non par tentative
+    /// (livrable 18) : a son terme, le panneau affiche un repli, ignore toute reponse tardive et ne
+    /// relance rien. Elle s'appliquait a chaque tentative, avec une reprise : jusqu'a seize secondes,
+    /// et une seconde requete facturee partie apres l'expiration de la premiere.
+    ///
+    /// <para>
     /// Huit secondes, contre huit cents millisecondes pour un dialogue.
     ///
     /// <para>
@@ -82,13 +91,26 @@ public sealed record InstructionSettings
     /// arrive.
     /// </para>
     /// </summary>
-    public int TimeoutMs { get; init; } = 8000;
-
-    /// <summary>Une reprise, puis les instructions pre-ecrites. Insister plus longtemps ne traduit rien.</summary>
-    public int Retries { get; init; } = 1;
+    public int TimeoutMs { get; init; } = SubmissionDeadlineMs;
 
     /// <summary>
-    /// Le cache <c>(phrase normalisee, graine, empreinte du domaine)</c>.
+    /// Reprises apres un echec de <b>connexion</b>, dans le temps qui reste avant l'echeance. Zero dans
+    /// le fichier livre. Seule une requete qui n'est pas partie se relance
+    /// (<see cref="InstructionNotSentException"/>) : apres un delai depasse, une saturation, une reponse
+    /// hors contrat ou une coupure pendant la lecture, la premiere requete a pu etre traitee, donc
+    /// facturee, et la renvoyer paierait deux fois une reponse que personne n'attend plus.
+    /// </summary>
+    public int Retries { get; init; }
+
+    /// <summary>
+    /// La taille maximale d'une reponse du service, en octets. Au-dela, la lecture est coupee avant
+    /// d'aller plus loin (<see cref="InstructionWire"/>) : une reponse legitime tient en quelques
+    /// centaines d'octets.
+    /// </summary>
+    public int MaxResponseBytes { get; init; } = ResponseLimitBytes;
+
+    /// <summary>
+    /// Le cache par phrase normalisee, graine, empreinte du contexte et politique du service.
     ///
     /// <para>
     /// C'est l'une des deux choses qui rendent une partie reproductible malgre un fournisseur distant
@@ -99,6 +121,24 @@ public sealed record InstructionSettings
     public bool CacheEnabled { get; init; } = true;
 
     public OpenRouterSettings OpenRouter { get; init; } = new();
+
+    public void Validate()
+    {
+        if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var endpoint)
+            || (endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && endpoint.IsLoopback))
+            || endpoint.UserInfo.Length > 0)
+            throw new ArgumentException("Le service exige HTTPS ou une adresse de boucle locale, sans identifiants dans l'URL.", nameof(Endpoint));
+        if (TimeoutMs is < 1 or > SubmissionDeadlineMs)
+            throw new ArgumentOutOfRangeException(nameof(TimeoutMs), "Echeance de traduction invalide.");
+        if (MaxResponseBytes is < 1 or > ResponseLimitBytes)
+            throw new ArgumentOutOfRangeException(nameof(MaxResponseBytes), "Limite de lecture invalide.");
+        if (MaxChars is < 1 or > 4000)
+            throw new ArgumentOutOfRangeException(nameof(MaxChars), "Longueur de phrase hors contrat.");
+        if (Retries is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(Retries), "Nombre de reprises invalide.");
+        if (OpenRouter is null || !double.IsFinite(OpenRouter.MaxCostUsdPerSession) || OpenRouter.MaxCostUsdPerSession < 0)
+            throw new ArgumentOutOfRangeException(nameof(OpenRouter), "Plafond de depense invalide.");
+    }
 }
 
 /// <summary>

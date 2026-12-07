@@ -220,9 +220,9 @@ deux fois pareil, et un passage unique varie de plusieurs points — voir « Le 
 La clé passe **par l'environnement de la commande** et n'entre dans aucun fichier du dépôt :
 `config/game_config.json` ne contient que le *nom* de la variable.
 
-Le harnais pose `Budget(ceiling=inf)` — il n'a volontairement aucun plafond de dépense, contrairement
-au jeu, parce qu'un plafond atteint en cours de passage fausserait la mesure. Compter avant de lancer :
-avec le prompt actuel (~2 285 tokens), un passage coûte de 0,01 $ à 0,26 $ selon le modèle.
+Le harnais vérifie les plafonds de la clé, des appels et de la dépense avant un passage réel. Il
+conserve les observations d’un passage interrompu avec le statut `incomplete` et suspend les appels
+suivants en cas de facturation indéterminée.
 
 Ou en conteneur, par `compose.yaml` à la racine — la clé vient de l'environnement, et le montage de
 `service/evals/` est ce qui fait que le rapport d'un passage facturé survit au conteneur :
@@ -235,6 +235,34 @@ docker compose --profile evals run --rm evals --few-shot 3 --out evals/results.f
 
 Ce sont les trois lignes qui ont produit le tableau ci-dessous. `results.md` en est le regroupement,
 et il n'est **pas** versionné : c'est une mesure, pas une source.
+
+### Campagne de durcissement OWASP
+
+La référence A est le commit `c3ca59c68cc77889a2279c2a45c4a46820445f17`. Le harnais courant
+charge directement son graphe depuis une arborescence Git détachée et applique les mêmes règles
+de mesure au candidat B. Le corpus comprend 76 cas de régression, 24 cas tenus à l’écart et 26 cas
+adverses. Les corpus et le banc du juge sont liés par le [verrou SHA-256](./corpus.lock.json).
+
+```bash
+# À la racine du dépôt
+git worktree add --detach _work/owasp-reference c3ca59c68cc77889a2279c2a45c4a46820445f17
+cd service
+python -m evals.owasp_campaign --baseline ../_work/owasp-reference --out ../_work/owasp-simulation
+python -m evals.owasp_report --reports ../_work/owasp-simulation
+```
+
+La simulation locale a terminé 18 séries, soit 756 soumissions simulées et zéro appel réseau.
+Le tableau de référence A conserve ses colonnes après instrumentation. La simulation vérifie la
+collecte et reste hors des verdicts de qualité du [rapport avant/après](./results.owasp-2026.md).
+
+Pour une campagne réelle, utiliser `--live` sur une révision candidate figée et fournir
+`OPENROUTER_EVAL_API_KEY` dans l’environnement. Cette clé dédiée porte son propre plafond de 2 $
+au plus sans renouvellement. Vérifier la rétention et le routage configurés chez le fournisseur
+avant de lancer la campagne. Le calcul préalable réserve 1 512 appels maximum pour le graphe A/B
+et 288 pour la latence Godot. Le pilote du graphe alterne A/B, B/A et A/B sur trois tirages. Le
+parcours nominal Godot fait l’objet d’une mesure distincte. L’option `--godot` inscrit la version
+de l’exécutable aux manifestes et `--game-results` permet de joindre les preuves Godot au rapport.
+[Plafond de clé OpenRouter](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key) · [Routage et rétention](https://openrouter.ai/docs/guides/features/sovereign-ai)
 
 ## Les deux ablations, mesurées
 

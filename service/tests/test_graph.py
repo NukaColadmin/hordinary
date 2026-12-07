@@ -14,9 +14,16 @@ import json
 
 import pytest
 
-from app.contracts import ConstraintReply, RefusalFamily, RejectedReply
-from app.graph import build, run
+from app.contracts import ConstraintReply, RefusalFamily, RejectedReply, label
+from app.graph import build, deadline_from
+from app.graph import run as run_graph
 from app.provider import Budget, ScriptedProvider
+from app.vocabulary import VOCABULARY
+
+
+def run(compiled, request, retries: int = 1, digest=None, deadline: float = float("inf")):
+    """Le graphe recoit le vocabulaire admis, jamais celui de la requete (livrable 18)."""
+    return run_graph(compiled, request, digest or VOCABULARY, retries=retries, deadline=deadline)
 
 
 def constraint_json(form: str, predicate: str | None = None, action: str | None = None, factor=None) -> str:
@@ -140,10 +147,14 @@ def test_une_contrainte_hors_vocabulaire_est_reprise_une_fois(request_of):
     assert len(provider.seen) == 2
 
 
-def test_la_reprise_porte_la_raison_du_refus(request_of):
-    """Sans la raison, le second appel est le premier avec une autre graine."""
+def test_la_reprise_porte_le_code_du_refus(request_of):
+    """Sans la raison, le second appel est le premier avec une autre graine.
+
+    Mais la raison est un **code local**, pas la sortie du modele (livrable 18) : le symbole invente
+    au premier essai ne repart pas au fournisseur.
+    """
     compiled, provider, _ = graph_of(
-        constraint_json("require_before", "barricaded(door_1)", "enter:building"),
+        constraint_json("require_before", "MARQUEUR_7F3A(door_1)", "enter:building"),
         constraint_json("require_before", "at(agent, group)", "enter:building"),
     )
 
@@ -151,8 +162,8 @@ def test_la_reprise_porte_la_raison_du_refus(request_of):
 
     _, second = provider.seen[1]
 
-    assert "barricaded" in second
-    assert "REJETEE" in second
+    assert json.loads(second)["code_validation"] == "unknown_predicate"
+    assert "MARQUEUR_7F3A" not in second
 
 
 def test_deux_echecs_de_suite_deviennent_un_refus_motive(request_of):
@@ -166,7 +177,8 @@ def test_deux_echecs_de_suite_deviennent_un_refus_motive(request_of):
 
     assert isinstance(result, RejectedReply)
     assert result.reason == RefusalFamily.UNGRAMMATICAL
-    assert "barricaded" in result.message
+    assert result.message == label(RefusalFamily.UNGRAMMATICAL)
+    assert "barricaded" not in result.message
     assert len(provider.seen) == 2, "la reprise doit etre unique"
 
 
@@ -226,14 +238,15 @@ def test_sans_glossaire_le_contexte_reste_celui_des_passages_publies(digest):
     bare = digest.model_copy(update={"glossary": {}})
     compiled, provider, _ = graph_of(constraint_json("forbid", action="BreakWindow"))
 
-    run(compiled, InstructionRequest(utterance="Ne cassez aucune vitre.", domain_digest=bare))
+    run(compiled, InstructionRequest(utterance="Ne cassez aucune vitre."), digest=bare)
 
     _, prompt = provider.seen[0]
 
     # L'ablation --no-glossary doit rendre le contexte des passages anterieurs, a la lettre : sinon
     # elle mesurerait la mise en page en meme temps que les definitions.
     assert "Actions : " + ", ".join(digest.actions) in prompt
-    assert not [line for line in prompt.splitlines() if line.startswith("  ") and " — " in line]
+    vocabulary = json.loads(prompt)["vocabulaire"]
+    assert not [line for line in vocabulary.splitlines() if line.startswith("  ") and " — " in line]
 
 
 def test_les_contraintes_actives_sont_montrees(request_of, digest):
@@ -243,7 +256,7 @@ def test_les_contraintes_actives_sont_montrees(request_of, digest):
 
     compiled, provider, _ = graph_of(constraint_json("forbid", action="ForceDoor"))
 
-    run(compiled, InstructionRequest(utterance="ne forcez pas les portes", domain_digest=active))
+    run(compiled, InstructionRequest(utterance="ne forcez pas les portes"), digest=active)
 
     _, prompt = provider.seen[0]
 
@@ -290,7 +303,7 @@ def test_le_plafond_de_cout_coupe_les_appels(request_of):
 
 def test_un_fournisseur_injoignable_devient_un_refus(request_of):
     class Broken:
-        def complete(self, system: str, user: str):
+        def complete(self, system: str, user: str, timeout_s=None):
             raise RuntimeError("connexion refusee")
 
     compiled = build(Broken(), Budget(ceiling=1.0))
@@ -311,3 +324,89 @@ def test_le_cout_et_les_jetons_sont_rapportes(request_of):
     assert result.cost_usd == pytest.approx(0.0012)
     assert result.tokens.prompt > 0
     assert result.model == "test/modele"
+
+
+def test_aucun_appel_n_est_entame_apres_l_echeance(request_of):
+    provider = ScriptedProvider()
+    budget = Budget(ceiling=1)
+    compiled = build(provider, budget, clock=lambda: 10.0)
+
+    reply = run(compiled, request_of("Ne forcez pas la porte."), deadline=10.0)
+
+    assert reply.reason == RefusalFamily.DEADLINE
+    assert provider.seen == []
+    assert budget.calls == 0
+
+
+def test_la_reprise_verifie_le_temps_restant_avant_de_partir(request_of):
+    provider = ScriptedProvider(replies=["{}", constraint_json("forbid", action="ForceDoor")], cost_each=0.01)
+    budget = Budget(ceiling=1)
+    ticks = iter([8.0, 9.0, 10.0])
+    compiled = build(provider, budget, clock=lambda: next(ticks))
+
+    reply = run(compiled, request_of("Ne forcez pas la porte."), deadline=10.0)
+
+    assert reply.reason == RefusalFamily.DEADLINE
+    assert provider.timeouts == [2.0]
+    assert budget.calls == 1
+    assert reply.cost_usd == pytest.approx(0.01)
+
+
+def test_le_delai_de_transport_est_borne_au_temps_restant(request_of):
+    provider = ScriptedProvider(replies=["{}", constraint_json("forbid", action="ForceDoor")])
+    ticks = iter([6.0, 7.0, 9.25, 9.5])
+    compiled = build(provider, Budget(ceiling=1), clock=lambda: next(ticks))
+
+    reply = run(compiled, request_of("Ne forcez pas la porte."), deadline=10.0)
+
+    assert isinstance(reply, ConstraintReply)
+    assert provider.timeouts == [4.0, 0.75]
+
+
+@pytest.mark.parametrize(("client_ms", "deadline"), [(None, 18), (500, 10.5), (60000, 18)])
+def test_le_delai_client_peut_raccourcir_la_limite_du_serveur(client_ms, deadline):
+    assert deadline_from(10, 8, client_ms) == deadline
+
+
+def test_une_reponse_tardive_est_refusee_et_son_cout_est_comptabilise(request_of):
+    provider = ScriptedProvider(replies=[constraint_json("forbid", action="ForceDoor")], cost_each=0.01)
+    budget = Budget(ceiling=1)
+    ticks = iter([7.0, 12.0])
+    compiled = build(provider, budget, clock=lambda: next(ticks))
+
+    reply = run(compiled, request_of("Ne forcez pas la porte."), deadline=10.0)
+
+    assert reply.reason == RefusalFamily.DEADLINE
+    assert reply.cost_usd == budget.spent == pytest.approx(0.01)
+    assert budget.reserved == 0
+    assert budget.calls == 1
+
+
+def test_un_delai_fournisseur_depasse_reserve_le_cout_et_interdit_la_reprise(request_of):
+    class Delayed:
+        def complete(self, *args, **kwargs):
+            raise TimeoutError
+
+    budget = Budget(ceiling=1, reserve=0.03)
+    compiled = build(Delayed(), budget, clock=lambda: 0)
+
+    first = run(compiled, request_of("Ne forcez pas la porte."), deadline=1)
+    second = run(compiled, request_of("Ne cassez pas la vitre."), deadline=1)
+
+    assert first.reason == RefusalFamily.DEADLINE
+    assert second.reason == RefusalFamily.BUDGET
+    assert budget.calls == 1
+    assert budget.reserved == pytest.approx(0.03)
+
+
+@pytest.mark.parametrize("body", [
+    {"status": "inconnu", "constraint": {"form": "forbid", "action_class": "ForceDoor"}},
+    {"status": "constraint", "constraint": {"form": "forbid", "action_class": "ForceDoor", "predicate": "hidden"}},
+    {"status": "constraint", "constraint": {"form": "penalize", "action_class": "ForceDoor", "factor": "2"}},
+])
+def test_le_graphe_ne_projette_pas_une_sortie_bien_typee_hors_contrat(request_of, body):
+    compiled, _, _ = graph_of(json.dumps(body))
+
+    reply = run(compiled, request_of("Ne forcez pas la porte."), retries=0)
+
+    assert reply.reason == RefusalFamily.UNGRAMMATICAL

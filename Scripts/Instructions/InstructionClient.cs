@@ -11,14 +11,17 @@ using Hordinary.Game;
 namespace Hordinary.Instructions;
 
 /// <summary>
-/// Le client du service de langage (livrable 15). Il ne decide de rien : il poste, il lit, il rend.
+/// Le client du service de langage (livrables 15 et 18). Il ne decide de rien : il poste, il passe le
+/// flux de la reponse au coeur, il rend.
 ///
 /// <para>
-/// Toute la logique — cache, plafond de depense, delai, reprise, portillon 1 sur la reponse, repli
+/// Toute la logique — cache, plafond de depense, echeance, reprise, portillon 1 sur la reponse, repli
 /// sur les instructions pre-ecrites — est dans <see cref="InstructionBroker"/>, cote
-/// <c>Hordinary.Core</c>, ou elle se teste sans reseau. Ce qui reste ici est le transport, et c'est
-/// deliberement tout : une classe de transport qui contiendrait une decision serait une decision que
-/// la suite de tests ne peut pas atteindre.
+/// <c>Hordinary.Core</c>, ou elle se teste sans reseau. La lecture elle-meme y est aussi
+/// (<see cref="InstructionWire"/>) : la reponse est ouverte en <c>ResponseHeadersRead</c> et lue par
+/// morceaux, bornee a <c>instructions.max_response_bytes</c> et annulee a l'echeance. Elle etait lue
+/// en entier par <c>ReadAsStringAsync()</c>, sans limite ni jeton d'annulation, et un extrait de deux
+/// cents caracteres d'une reponse hors contrat partait au journal.
 /// </para>
 ///
 /// <para>
@@ -30,8 +33,12 @@ namespace Hordinary.Instructions;
 /// </summary>
 public sealed class InstructionClient : IDisposable
 {
+    /// <summary>Une reponse de <c>/health</c> tient en quelques centaines d'octets.</summary>
+    private const int HealthBytes = 4096;
+
     private readonly HttpClient _http;
     private readonly InstructionSettings _settings;
+    private readonly Uri _endpoint;
     private readonly bool _owned;
 
     /// <param name="http">
@@ -41,13 +48,20 @@ public sealed class InstructionClient : IDisposable
     public InstructionClient(InstructionSettings settings, HttpClient? http = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        Broker = new InstructionBroker(_settings, PostAsync, ProbeAsync);
+        _endpoint = new Uri(_settings.Endpoint);
         _owned = http is null;
 
         // Le delai est tenu par le courtier, jeton d'annulation a l'appui : un Timeout de HttpClient
         // leve une TaskCanceledException que rien ne distingue d'une annulation du joueur.
-        _http = http ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        _http = http ?? new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            MaxResponseDrainSize = 0,
+        }) { Timeout = Timeout.InfiniteTimeSpan };
 
-        Broker = new InstructionBroker(_settings, PostAsync);
+        // Le format est celui du coeur (InstructionJournal) : identifiant, code, taille, duree.
+        Broker.Journal += line => Trace.Print(line);
     }
 
     /// <summary>Le courtier, pour lire ce que la session a depense et si une requete reste possible.</summary>
@@ -58,39 +72,58 @@ public sealed class InstructionClient : IDisposable
     /// normal, et ce qui revient est toujours un verdict affichable.
     /// </summary>
     public Task<InstructionOutcome> TranslateAsync(
-        string? utterance,
+        string? text,
         int seed,
         PddlDomain domain,
         System.Collections.Generic.IEnumerable<TacticalConstraint>? active = null,
         CancellationToken cancellation = default)
-        => Broker.TranslateAsync(utterance, seed, domain, active, cancellation);
+        => Broker.TranslateAsync(text, seed, domain, active, cancellation);
 
     private async Task<InstructionReply?> PostAsync(InstructionRequest request, CancellationToken cancellation)
     {
         using var content = new StringContent(request.ToJson(), Encoding.UTF8, "application/json");
-        var endpoint = new Uri(_settings.Endpoint);
-        if (endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && endpoint.IsLoopback))
-            throw new InvalidOperationException("Le service exige HTTPS ou une adresse de boucle locale.");
-        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content };
+        using var message = new HttpRequestMessage(HttpMethod.Post, _endpoint) { Content = content };
+
         string? token = Environment.GetEnvironmentVariable("HORDINARY_SERVICE_TOKEN");
         if (!string.IsNullOrEmpty(token))
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await _http.SendAsync(message, cancellation).ConfigureAwait(false);
 
-        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        using var response = await SendAsync(message, cancellation).ConfigureAwait(false);
+        await using var body = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode)
-        {
-            Trace.Warn($"[Instruction] service {(int)response.StatusCode} : {Excerpt(body)}");
-            return null;
-        }
-
-        return InstructionReply.FromJson(body);
+        return await InstructionWire.ReadReplyAsync((int)response.StatusCode, body, _settings.MaxResponseBytes, cancellation).ConfigureAwait(false);
     }
 
-    /// <summary>Le journal montre de quoi comprendre, pas le corps entier d'une reponse hors contrat.</summary>
-    private static string Excerpt(string body)
-        => body.Length <= 200 ? body : body[..200] + "…";
+    /// <summary>
+    /// Envoie, et distingue l'echec qui laisse la requete a quai — connexion impossible, nom introuvable
+    /// — de celui qui survient une fois qu'elle est partie. Seul le premier autorise une reprise
+    /// (<see cref="InstructionNotSentException"/>).
+    /// </summary>
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellation)
+    {
+        try
+        {
+            return await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+        }
+        catch (HttpRequestException error) when (
+            !cancellation.IsCancellationRequested
+            && error.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError)
+        {
+            throw new InstructionNotSentException(error);
+        }
+    }
+
+    /// <summary>La politique de traduction courante, lue sur <c>/health</c> : locale, gratuite, bornee.</summary>
+    private async Task<string?> ProbeAsync(CancellationToken cancellation)
+    {
+        using var response = await _http.GetAsync(new Uri(_endpoint, "/health"), HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) return null;
+
+        await using var body = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+        byte[] bytes = await InstructionWire.ReadBoundedAsync(body, HealthBytes, cancellation).ConfigureAwait(false);
+
+        return InstructionHealth.PolicyOf(bytes);
+    }
 
     public void Dispose()
     {

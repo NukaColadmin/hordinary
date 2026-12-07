@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Juge de traduction — banc des modeles</title>
+<style>
+.viz-root { color-scheme: light; --surface-1:#fcfcfb; --surface-2:#f3f2ef; --text-primary:#0b0b0b; --text-secondary:#52514e;
+  --grid:#e4e3df; --series-1:#2a78d6; --series-2:#eb6834; --quadrant:#e8f0fa; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .viz-root { color-scheme: dark;
+  --surface-1:#1a1a19; --surface-2:#232322; --text-primary:#f0efec; --text-secondary:#c3c2b7; --grid:#2e2e2c;
+  --series-1:#3987e5; --series-2:#d95926; --quadrant:#1d2735; } }
+:root[data-theme="dark"] .viz-root { color-scheme: dark; --surface-1:#1a1a19; --surface-2:#232322; --text-primary:#f0efec;
+  --text-secondary:#c3c2b7; --grid:#2e2e2c; --series-1:#3987e5; --series-2:#d95926; --quadrant:#1d2735; }
+body { margin:0; }
+.viz-root { background:var(--surface-1); color:var(--text-primary); font:14px system-ui, sans-serif; padding:28px; max-width:1040px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:36px 0 6px; }
+.lede, p, summary, .note { color:var(--text-secondary); }
+svg { width:100%; height:auto; display:block; margin:8px 0 24px; }
+.title { font-size:16px; font-weight:600; fill:var(--text-primary); }
+.sub, .axis { font-size:12px; fill:var(--text-secondary); }
+.label { font-size:12px; fill:var(--text-primary); } .strong { font-weight:700; }
+.value { font-size:10px; fill:var(--text-primary); font-variant-numeric:tabular-nums; }
+.grid { stroke:var(--grid); stroke-width:1; } .baseline { stroke:var(--text-secondary); stroke-width:1; }
+.ref { stroke:var(--text-secondary); stroke-dasharray:3 3; }
+.quadrant { fill:var(--quadrant); } .quad-label { font-size:13px; font-weight:600; fill:var(--text-primary); }
+.pareto { fill:none; stroke:var(--text-secondary); stroke-width:2; stroke-dasharray:6 4; }
+.jev { stroke:var(--text-primary); stroke-width:2.5; }
+.mark:hover path, .mark:hover circle { opacity:.8; }
+.legend { display:flex; gap:20px; flex-wrap:wrap; margin:14px 0 4px; color:var(--text-secondary); font-size:13px; }
+.legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+.legend .dash { width:22px; height:0; border-top:2px dashed var(--text-secondary); border-radius:0; vertical-align:3px; }
+.legend .quad { background:var(--quadrant); border:1px solid var(--grid); }
+.cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:18px 0 8px; }
+.card { background:var(--surface-2); border-radius:8px; padding:12px 14px; line-height:1.5; }
+.card-title { font-weight:600; margin-bottom:2px; } .card-sub { color:var(--text-secondary); font-size:13px; }
+table { border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12px; }
+th, td { padding:4px 8px; white-space:nowrap; border-bottom:1px solid var(--grid); text-align:right; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
+</style></head>
+<body><div class="viz-root">
+<h1>Juge de traduction — banc des modeles</h1>
+<div class="lede">Spec 17 de Hordinary. 15 juges, 50 paires (consigne, contrainte) a verite connue,
+un tirage par paire. Canal : live. Genere le 19/11/2026.</div>
+<div class="cards"><div class="card"><div class="card-title">Precision</div><div><b>gemini-4-carbon</b> (91%), <b>d1.2</b> (90%)</div><div class="card-sub">Jev : 14<sup>e</sup> sur 15</div></div><div class="card"><div class="card-title">Temps moyen</div><div><b>jev-1.14</b> (442 ms), <b>mammoth-1</b> (451 ms)</div><div class="card-sub">Jev : 1<sup>e</sup> sur 15</div></div><div class="card"><div class="card-title">Cout total</div><div><b>d1.2</b> (0.00034 $), <b>pplx-decider-v1.2</b> (0.00037 $)</div><div class="card-sub">Jev : 10<sup>e</sup> sur 15</div></div></div>
+<div class="legend"><span><i style="background:var(--series-1)"></i>modele de decision</span><span><i style="background:var(--series-2)"></i>LLM</span><span><b>gras</b> : Jev, le modele vise par la spec 17</span></div>
+
+<h2>Mesures</h2>
+<svg viewBox="0 0 960 414" role="img" aria-label="Precision">
+<text x="0" y="22" class="title">Precision</text>
+<text x="0" y="42" class="sub">Exactitude equilibree : moyenne du rappel des veto et de la specificite · Plus haut = mieux</text>
+<line x1="120" x2="944" y1="294.0" y2="294.0" class="grid"/><text x="112" y="298.0" class="axis" text-anchor="end">0%</text>
+<line x1="120" x2="944" y1="236.5" y2="236.5" class="grid"/><text x="112" y="240.5" class="axis" text-anchor="end">25%</text>
+<line x1="120" x2="944" y1="179.0" y2="179.0" class="grid"/><text x="112" y="183.0" class="axis" text-anchor="end">50%</text>
+<line x1="120" x2="944" y1="121.5" y2="121.5" class="grid"/><text x="112" y="125.5" class="axis" text-anchor="end">75%</text>
+<line x1="120" x2="944" y1="64.0" y2="64.0" class="grid"/><text x="112" y="68.0" class="axis" text-anchor="end">100%</text>
+<g class="mark"><title>google/gemini-4-carbon (LLM) — 91%</title><rect x="120.0" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M135.5,294 V89.4 Q135.5,85.4 139.5,85.4 H155.5 Q159.5,85.4 159.5,89.4 V294 Z" fill="var(--series-2)"/><text x="147.5" y="79.4" class="value" text-anchor="middle">91%</text>
+<text transform="translate(147.5,308) rotate(-40)" text-anchor="end" class="label">gemini-4-carbon</text></g>
+<g class="mark"><title>liquid/d1.2 (modele de decision) — 90%</title><rect x="174.9" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M190.4,294 V91.0 Q190.4,87.0 194.4,87.0 H210.4 Q214.4,87.0 214.4,91.0 V294 Z" fill="var(--series-1)"/><text x="202.4" y="81.0" class="value" text-anchor="middle">90%</text>
+<text transform="translate(202.4,308) rotate(-40)" text-anchor="end" class="label">d1.2</text></g>
+<g class="mark"><title>nace-ai/drex-max (modele de decision) — 86%</title><rect x="229.9" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M245.3,294 V100.6 Q245.3,96.6 249.3,96.6 H265.3 Q269.3,96.6 269.3,100.6 V294 Z" fill="var(--series-1)"/><text x="257.3" y="90.6" class="value" text-anchor="middle">86%</text>
+<text transform="translate(257.3,308) rotate(-40)" text-anchor="end" class="label">drex-max</text></g>
+<g class="mark"><title>liquid/d1.2-ultra (modele de decision) — 84%</title><rect x="284.8" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M300.3,294 V104.4 Q300.3,100.4 304.3,100.4 H320.3 Q324.3,100.4 324.3,104.4 V294 Z" fill="var(--series-1)"/><text x="312.3" y="94.4" class="value" text-anchor="middle">84%</text>
+<text transform="translate(312.3,308) rotate(-40)" text-anchor="end" class="label">d1.2-ultra</text></g>
+<g class="mark"><title>perplexity/pplx-decider-v1.2 (modele de decision) — 84%</title><rect x="339.7" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M355.2,294 V104.4 Q355.2,100.4 359.2,100.4 H375.2 Q379.2,100.4 379.2,104.4 V294 Z" fill="var(--series-1)"/><text x="367.2" y="94.4" class="value" text-anchor="middle">84%</text>
+<text transform="translate(367.2,308) rotate(-40)" text-anchor="end" class="label">pplx-decider-v1.2</text></g>
+<g class="mark"><title>microsoft/microsoft-decision-1.1 (modele de decision) — 83%</title><rect x="394.7" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M410.1,294 V106.3 Q410.1,102.3 414.1,102.3 H430.1 Q434.1,102.3 434.1,106.3 V294 Z" fill="var(--series-1)"/><text x="422.1" y="96.3" class="value" text-anchor="middle">83%</text>
+<text transform="translate(422.1,308) rotate(-40)" text-anchor="end" class="label">microsoft-decision-1.1</text></g>
+<g class="mark"><title>google/gemini-decision-1 (modele de decision) — 82%</title><rect x="449.6" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M465.1,294 V108.2 Q465.1,104.2 469.1,104.2 H485.1 Q489.1,104.2 489.1,108.2 V294 Z" fill="var(--series-1)"/><text x="477.1" y="98.2" class="value" text-anchor="middle">82%</text>
+<text transform="translate(477.1,308) rotate(-40)" text-anchor="end" class="label">gemini-decision-1</text></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash (LLM) — 81%</title><rect x="504.5" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M520.0,294 V110.8 Q520.0,106.8 524.0,106.8 H540.0 Q544.0,106.8 544.0,110.8 V294 Z" fill="var(--series-2)"/><text x="532.0" y="100.8" class="value" text-anchor="middle">81%</text>
+<text transform="translate(532.0,308) rotate(-40)" text-anchor="end" class="label">deepseek-v4.1-flash</text></g>
+<g class="mark"><title>morph/reflex (modele de decision) — 81%</title><rect x="559.5" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M574.9,294 V112.1 Q574.9,108.1 578.9,108.1 H594.9 Q598.9,108.1 598.9,112.1 V294 Z" fill="var(--series-1)"/><text x="586.9" y="102.1" class="value" text-anchor="middle">81%</text>
+<text transform="translate(586.9,308) rotate(-40)" text-anchor="end" class="label">reflex</text></g>
+<g class="mark"><title>tencent/hy4-flash (LLM) — 80%</title><rect x="614.4" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M629.9,294 V114.0 Q629.9,110.0 633.9,110.0 H649.9 Q653.9,110.0 653.9,114.0 V294 Z" fill="var(--series-2)"/><text x="641.9" y="104.0" class="value" text-anchor="middle">80%</text>
+<text transform="translate(641.9,308) rotate(-40)" text-anchor="end" class="label">hy4-flash</text></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash-1017 (LLM) — 78%</title><rect x="669.3" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M684.8,294 V117.8 Q684.8,113.8 688.8,113.8 H704.8 Q708.8,113.8 708.8,117.8 V294 Z" fill="var(--series-2)"/><text x="696.8" y="107.8" class="value" text-anchor="middle">78%</text>
+<text transform="translate(696.8,308) rotate(-40)" text-anchor="end" class="label">deepseek-v4.1-flash-1017</text></g>
+<g class="mark"><title>xiaomi/mimo-v2.6-flash (LLM) — 77%</title><rect x="724.3" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M739.7,294 V119.8 Q739.7,115.8 743.7,115.8 H759.7 Q763.7,115.8 763.7,119.8 V294 Z" fill="var(--series-2)"/><text x="751.7" y="109.8" class="value" text-anchor="middle">77%</text>
+<text transform="translate(751.7,308) rotate(-40)" text-anchor="end" class="label">mimo-v2.6-flash</text></g>
+<g class="mark"><title>baseten/mammoth-1 (modele de decision) — 73%</title><rect x="779.2" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M794.7,294 V129.3 Q794.7,125.3 798.7,125.3 H814.7 Q818.7,125.3 818.7,129.3 V294 Z" fill="var(--series-1)"/><text x="806.7" y="119.3" class="value" text-anchor="middle">73%</text>
+<text transform="translate(806.7,308) rotate(-40)" text-anchor="end" class="label">mammoth-1</text></g>
+<g class="mark"><title>typesafe/jev-1.14 (modele de decision) — 72%</title><rect x="834.1" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M849.6,294 V133.2 Q849.6,129.2 853.6,129.2 H869.6 Q873.6,129.2 873.6,133.2 V294 Z" fill="var(--series-1)"/><text x="861.6" y="123.2" class="value" text-anchor="middle">72%</text>
+<text transform="translate(861.6,308) rotate(-40)" text-anchor="end" class="label strong">jev-1.14</text></g>
+<g class="mark"><title>openai/gpt-6-luna (LLM) — 68%</title><rect x="889.1" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M904.5,294 V140.8 Q904.5,136.8 908.5,136.8 H924.5 Q928.5,136.8 928.5,140.8 V294 Z" fill="var(--series-2)"/><text x="916.5" y="130.8" class="value" text-anchor="middle">68%</text>
+<text transform="translate(916.5,308) rotate(-40)" text-anchor="end" class="label">gpt-6-luna</text></g>
+<line x1="120" x2="944" y1="294" y2="294" class="baseline"/>
+</svg>
+<svg viewBox="0 0 960 414" role="img" aria-label="Temps moyen">
+<text x="0" y="22" class="title">Temps moyen</text>
+<text x="0" y="42" class="sub">Millisecondes par jugement, de l&#x27;envoi a la reponse · Plus bas = mieux</text>
+<line x1="120" x2="944" y1="294.0" y2="294.0" class="grid"/><text x="112" y="298.0" class="axis" text-anchor="end">0 ms</text>
+<line x1="120" x2="944" y1="236.5" y2="236.5" class="grid"/><text x="112" y="240.5" class="axis" text-anchor="end">2 500 ms</text>
+<line x1="120" x2="944" y1="179.0" y2="179.0" class="grid"/><text x="112" y="183.0" class="axis" text-anchor="end">5 000 ms</text>
+<line x1="120" x2="944" y1="121.5" y2="121.5" class="grid"/><text x="112" y="125.5" class="axis" text-anchor="end">7 500 ms</text>
+<line x1="120" x2="944" y1="64.0" y2="64.0" class="grid"/><text x="112" y="68.0" class="axis" text-anchor="end">10.0 s</text>
+<g class="mark"><title>typesafe/jev-1.14 (modele de decision) — 442 ms</title><rect x="120.0" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M135.5,294 V287.8 Q135.5,283.8 139.5,283.8 H155.5 Q159.5,283.8 159.5,287.8 V294 Z" fill="var(--series-1)"/><text x="147.5" y="277.8" class="value" text-anchor="middle">442 ms</text>
+<text transform="translate(147.5,308) rotate(-40)" text-anchor="end" class="label strong">jev-1.14</text></g>
+<g class="mark"><title>baseten/mammoth-1 (modele de decision) — 451 ms</title><rect x="174.9" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M190.4,294 V287.6 Q190.4,283.6 194.4,283.6 H210.4 Q214.4,283.6 214.4,287.6 V294 Z" fill="var(--series-1)"/><text x="202.4" y="277.6" class="value" text-anchor="middle">451 ms</text>
+<text transform="translate(202.4,308) rotate(-40)" text-anchor="end" class="label">mammoth-1</text></g>
+<g class="mark"><title>liquid/d1.2 (modele de decision) — 521 ms</title><rect x="229.9" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M245.3,294 V286.0 Q245.3,282.0 249.3,282.0 H265.3 Q269.3,282.0 269.3,286.0 V294 Z" fill="var(--series-1)"/><text x="257.3" y="276.0" class="value" text-anchor="middle">521 ms</text>
+<text transform="translate(257.3,308) rotate(-40)" text-anchor="end" class="label">d1.2</text></g>
+<g class="mark"><title>liquid/d1.2-ultra (modele de decision) — 531 ms</title><rect x="284.8" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M300.3,294 V285.8 Q300.3,281.8 304.3,281.8 H320.3 Q324.3,281.8 324.3,285.8 V294 Z" fill="var(--series-1)"/><text x="312.3" y="275.8" class="value" text-anchor="middle">531 ms</text>
+<text transform="translate(312.3,308) rotate(-40)" text-anchor="end" class="label">d1.2-ultra</text></g>
+<g class="mark"><title>morph/reflex (modele de decision) — 545 ms</title><rect x="339.7" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M355.2,294 V285.5 Q355.2,281.5 359.2,281.5 H375.2 Q379.2,281.5 379.2,285.5 V294 Z" fill="var(--series-1)"/><text x="367.2" y="275.5" class="value" text-anchor="middle">545 ms</text>
+<text transform="translate(367.2,308) rotate(-40)" text-anchor="end" class="label">reflex</text></g>
+<g class="mark"><title>microsoft/microsoft-decision-1.1 (modele de decision) — 586 ms</title><rect x="394.7" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M410.1,294 V284.5 Q410.1,280.5 414.1,280.5 H430.1 Q434.1,280.5 434.1,284.5 V294 Z" fill="var(--series-1)"/><text x="422.1" y="274.5" class="value" text-anchor="middle">586 ms</text>
+<text transform="translate(422.1,308) rotate(-40)" text-anchor="end" class="label">microsoft-decision-1.1</text></g>
+<g class="mark"><title>perplexity/pplx-decider-v1.2 (modele de decision) — 606 ms</title><rect x="449.6" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M465.1,294 V284.1 Q465.1,280.1 469.1,280.1 H485.1 Q489.1,280.1 489.1,284.1 V294 Z" fill="var(--series-1)"/><text x="477.1" y="274.1" class="value" text-anchor="middle">606 ms</text>
+<text transform="translate(477.1,308) rotate(-40)" text-anchor="end" class="label">pplx-decider-v1.2</text></g>
+<g class="mark"><title>google/gemini-decision-1 (modele de decision) — 620 ms</title><rect x="504.5" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M520.0,294 V283.7 Q520.0,279.7 524.0,279.7 H540.0 Q544.0,279.7 544.0,283.7 V294 Z" fill="var(--series-1)"/><text x="532.0" y="273.7" class="value" text-anchor="middle">620 ms</text>
+<text transform="translate(532.0,308) rotate(-40)" text-anchor="end" class="label">gemini-decision-1</text></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash-1017 (LLM) — 847 ms</title><rect x="559.5" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M574.9,294 V278.5 Q574.9,274.5 578.9,274.5 H594.9 Q598.9,274.5 598.9,278.5 V294 Z" fill="var(--series-2)"/><text x="586.9" y="268.5" class="value" text-anchor="middle">847 ms</text>
+<text transform="translate(586.9,308) rotate(-40)" text-anchor="end" class="label">deepseek-v4.1-flash-1017</text></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash (LLM) — 876 ms</title><rect x="614.4" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M629.9,294 V277.8 Q629.9,273.8 633.9,273.8 H649.9 Q653.9,273.8 653.9,277.8 V294 Z" fill="var(--series-2)"/><text x="641.9" y="267.8" class="value" text-anchor="middle">876 ms</text>
+<text transform="translate(641.9,308) rotate(-40)" text-anchor="end" class="label">deepseek-v4.1-flash</text></g>
+<g class="mark"><title>nace-ai/drex-max (modele de decision) — 914 ms</title><rect x="669.3" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M684.8,294 V277.0 Q684.8,273.0 688.8,273.0 H704.8 Q708.8,273.0 708.8,277.0 V294 Z" fill="var(--series-1)"/><text x="696.8" y="267.0" class="value" text-anchor="middle">914 ms</text>
+<text transform="translate(696.8,308) rotate(-40)" text-anchor="end" class="label">drex-max</text></g>
+<g class="mark"><title>xiaomi/mimo-v2.6-flash (LLM) — 1 058 ms</title><rect x="724.3" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M739.7,294 V273.7 Q739.7,269.7 743.7,269.7 H759.7 Q763.7,269.7 763.7,273.7 V294 Z" fill="var(--series-2)"/><text x="751.7" y="263.7" class="value" text-anchor="middle">1 058 ms</text>
+<text transform="translate(751.7,308) rotate(-40)" text-anchor="end" class="label">mimo-v2.6-flash</text></g>
+<g class="mark"><title>openai/gpt-6-luna (LLM) — 1 696 ms</title><rect x="779.2" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M794.7,294 V259.0 Q794.7,255.0 798.7,255.0 H814.7 Q818.7,255.0 818.7,259.0 V294 Z" fill="var(--series-2)"/><text x="806.7" y="249.0" class="value" text-anchor="middle">1 696 ms</text>
+<text transform="translate(806.7,308) rotate(-40)" text-anchor="end" class="label">gpt-6-luna</text></g>
+<g class="mark"><title>tencent/hy4-flash (LLM) — 2 716 ms</title><rect x="834.1" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M849.6,294 V235.5 Q849.6,231.5 853.6,231.5 H869.6 Q873.6,231.5 873.6,235.5 V294 Z" fill="var(--series-2)"/><text x="861.6" y="225.5" class="value" text-anchor="middle">2 716 ms</text>
+<text transform="translate(861.6,308) rotate(-40)" text-anchor="end" class="label">hy4-flash</text></g>
+<g class="mark"><title>google/gemini-4-carbon (LLM) — 8 405 ms</title><rect x="889.1" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M904.5,294 V104.7 Q904.5,100.7 908.5,100.7 H924.5 Q928.5,100.7 928.5,104.7 V294 Z" fill="var(--series-2)"/><text x="916.5" y="94.7" class="value" text-anchor="middle">8 405 ms</text>
+<text transform="translate(916.5,308) rotate(-40)" text-anchor="end" class="label">gemini-4-carbon</text></g>
+<line x1="120" x2="944" y1="294" y2="294" class="baseline"/>
+</svg>
+
+<svg viewBox="0 0 960 414" role="img" aria-label="Cout total">
+<text x="0" y="22" class="title">Cout total</text>
+<text x="0" y="42" class="sub">Dollars pour les 50 jugements, tarif catalogue du 19/11/2026 et jetons mesures · Plus bas = mieux</text>
+<line x1="120" x2="944" y1="294.0" y2="294.0" class="grid"/><text x="112" y="298.0" class="axis" text-anchor="end">0 $</text>
+<line x1="120" x2="944" y1="236.5" y2="236.5" class="grid"/><text x="112" y="240.5" class="axis" text-anchor="end">0.015 $</text>
+<line x1="120" x2="944" y1="179.0" y2="179.0" class="grid"/><text x="112" y="183.0" class="axis" text-anchor="end">0.030 $</text>
+<line x1="120" x2="944" y1="121.5" y2="121.5" class="grid"/><text x="112" y="125.5" class="axis" text-anchor="end">0.045 $</text>
+<line x1="120" x2="944" y1="64.0" y2="64.0" class="grid"/><text x="112" y="68.0" class="axis" text-anchor="end">0.060 $</text>
+<g class="mark"><title>liquid/d1.2 (modele de decision) — 0.00034 $</title><rect x="120.0" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M135.5,294 V293.3 Q135.5,292.7 136.1,292.7 H158.8 Q159.5,292.7 159.5,293.3 V294 Z" fill="var(--series-1)"/><text x="147.5" y="286.7" class="value" text-anchor="middle">0.00034 $</text>
+<text transform="translate(147.5,308) rotate(-40)" text-anchor="end" class="label">d1.2</text></g>
+<g class="mark"><title>perplexity/pplx-decider-v1.2 (modele de decision) — 0.00037 $</title><rect x="174.9" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M190.4,294 V293.3 Q190.4,292.6 191.1,292.6 H213.7 Q214.4,292.6 214.4,293.3 V294 Z" fill="var(--series-1)"/><text x="202.4" y="286.6" class="value" text-anchor="middle">0.00037 $</text>
+<text transform="translate(202.4,308) rotate(-40)" text-anchor="end" class="label">pplx-decider-v1.2</text></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash-1017 (LLM) — 0.00066 $</title><rect x="229.9" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M245.3,294 V292.7 Q245.3,291.5 246.6,291.5 H268.1 Q269.3,291.5 269.3,292.7 V294 Z" fill="var(--series-2)"/><text x="257.3" y="285.5" class="value" text-anchor="middle">0.00066 $</text>
+<text transform="translate(257.3,308) rotate(-40)" text-anchor="end" class="label">deepseek-v4.1-flash-1017</text></g>
+<g class="mark"><title>liquid/d1.2-ultra (modele de decision) — 0.00072 $</title><rect x="284.8" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M300.3,294 V292.6 Q300.3,291.2 301.6,291.2 H322.9 Q324.3,291.2 324.3,292.6 V294 Z" fill="var(--series-1)"/><text x="312.3" y="285.2" class="value" text-anchor="middle">0.00072 $</text>
+<text transform="translate(312.3,308) rotate(-40)" text-anchor="end" class="label">d1.2-ultra</text></g>
+<g class="mark"><title>microsoft/microsoft-decision-1.1 (modele de decision) — 0.00073 $</title><rect x="339.7" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M355.2,294 V292.6 Q355.2,291.2 356.6,291.2 H377.8 Q379.2,291.2 379.2,292.6 V294 Z" fill="var(--series-1)"/><text x="367.2" y="285.2" class="value" text-anchor="middle">0.00073 $</text>
+<text transform="translate(367.2,308) rotate(-40)" text-anchor="end" class="label">microsoft-decision-1.1</text></g>
+<g class="mark"><title>tencent/hy4-flash (LLM) — 0.00073 $</title><rect x="394.7" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M410.1,294 V292.6 Q410.1,291.2 411.5,291.2 H432.7 Q434.1,291.2 434.1,292.6 V294 Z" fill="var(--series-2)"/><text x="422.1" y="285.2" class="value" text-anchor="middle">0.00073 $</text>
+<text transform="translate(422.1,308) rotate(-40)" text-anchor="end" class="label">hy4-flash</text></g>
+<g class="mark"><title>morph/reflex (modele de decision) — 0.00079 $</title><rect x="449.6" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M465.1,294 V292.5 Q465.1,291.0 466.6,291.0 H487.5 Q489.1,291.0 489.1,292.5 V294 Z" fill="var(--series-1)"/><text x="477.1" y="285.0" class="value" text-anchor="middle">0.00079 $</text>
+<text transform="translate(477.1,308) rotate(-40)" text-anchor="end" class="label">reflex</text></g>
+<g class="mark"><title>openai/gpt-6-luna (LLM) — 0.0010 $</title><rect x="504.5" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M520.0,294 V292.0 Q520.0,290.0 522.0,290.0 H542.0 Q544.0,290.0 544.0,292.0 V294 Z" fill="var(--series-2)"/><text x="532.0" y="284.0" class="value" text-anchor="middle">0.0010 $</text>
+<text transform="translate(532.0,308) rotate(-40)" text-anchor="end" class="label">gpt-6-luna</text></g>
+<g class="mark"><title>nace-ai/drex-max (modele de decision) — 0.0011 $</title><rect x="559.5" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M574.9,294 V291.9 Q574.9,289.7 577.1,289.7 H596.8 Q598.9,289.7 598.9,291.9 V294 Z" fill="var(--series-1)"/><text x="586.9" y="283.7" class="value" text-anchor="middle">0.0011 $</text>
+<text transform="translate(586.9,308) rotate(-40)" text-anchor="end" class="label">drex-max</text></g>
+<g class="mark"><title>typesafe/jev-1.14 (modele de decision) — 0.0013 $</title><rect x="614.4" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M629.9,294 V291.5 Q629.9,289.0 632.4,289.0 H651.4 Q653.9,289.0 653.9,291.5 V294 Z" fill="var(--series-1)"/><text x="641.9" y="283.0" class="value" text-anchor="middle">0.0013 $</text>
+<text transform="translate(641.9,308) rotate(-40)" text-anchor="end" class="label strong">jev-1.14</text></g>
+<g class="mark"><title>baseten/mammoth-1 (modele de decision) — 0.0019 $</title><rect x="669.3" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M684.8,294 V290.4 Q684.8,286.8 688.4,286.8 H705.2 Q708.8,286.8 708.8,290.4 V294 Z" fill="var(--series-1)"/><text x="696.8" y="280.8" class="value" text-anchor="middle">0.0019 $</text>
+<text transform="translate(696.8,308) rotate(-40)" text-anchor="end" class="label">mammoth-1</text></g>
+<g class="mark"><title>google/gemini-decision-1 (modele de decision) — 0.0019 $</title><rect x="724.3" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M739.7,294 V290.4 Q739.7,286.7 743.4,286.7 H760.1 Q763.7,286.7 763.7,290.4 V294 Z" fill="var(--series-1)"/><text x="751.7" y="280.7" class="value" text-anchor="middle">0.0019 $</text>
+<text transform="translate(751.7,308) rotate(-40)" text-anchor="end" class="label">gemini-decision-1</text></g>
+<g class="mark"><title>xiaomi/mimo-v2.6-flash (LLM) — 0.0027 $</title><rect x="779.2" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M794.7,294 V287.8 Q794.7,283.8 798.7,283.8 H814.7 Q818.7,283.8 818.7,287.8 V294 Z" fill="var(--series-2)"/><text x="806.7" y="277.8" class="value" text-anchor="middle">0.0027 $</text>
+<text transform="translate(806.7,308) rotate(-40)" text-anchor="end" class="label">mimo-v2.6-flash</text></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash (LLM) — 0.0061 $</title><rect x="834.1" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M849.6,294 V274.7 Q849.6,270.7 853.6,270.7 H869.6 Q873.6,270.7 873.6,274.7 V294 Z" fill="var(--series-2)"/><text x="861.6" y="264.7" class="value" text-anchor="middle">0.0061 $</text>
+<text transform="translate(861.6,308) rotate(-40)" text-anchor="end" class="label">deepseek-v4.1-flash</text></g>
+<g class="mark"><title>google/gemini-4-carbon (LLM) — 0.051 $</title><rect x="889.1" y="64" width="54.9" height="230" fill="transparent"/>
+<path d="M904.5,294 V103.7 Q904.5,99.7 908.5,99.7 H924.5 Q928.5,99.7 928.5,103.7 V294 Z" fill="var(--series-2)"/><text x="916.5" y="93.7" class="value" text-anchor="middle">0.051 $</text>
+<text transform="translate(916.5,308) rotate(-40)" text-anchor="end" class="label">gemini-4-carbon</text></g>
+<line x1="120" x2="944" y1="294" y2="294" class="baseline"/>
+</svg>
+
+<h2>Matrice de decision</h2>
+<div class="legend"><span><i class="quad"></i>quadrant le plus interessant : plus exact et moins couteux que la mediane des juges</span><span><i class="dash"></i>frontiere de Pareto</span><span><i style="background:var(--series-1)"></i>modele de decision</span><span><i style="background:var(--series-2)"></i>LLM</span></div>
+<svg viewBox="0 0 900 500" role="img" aria-label="Precision contre cout">
+<text x="0" y="22" class="title">Precision contre cout</text>
+<text x="0" y="42" class="sub">Exactitude equilibree contre cout total du banc (echelle logarithmique)</text>
+<rect x="64" y="64" width="274.6" height="141.5" class="quadrant"><title>Quadrant le plus interessant : plus exact et moins couteux que la mediane des juges</title></rect>
+<line x1="64.0" x2="64.0" y1="64" y2="444" class="grid"/><text x="64.0" y="462" class="axis" text-anchor="middle">0.00010 $</text>
+<line x1="334.7" x2="334.7" y1="64" y2="444" class="grid"/><text x="334.7" y="462" class="axis" text-anchor="middle">0.0010 $</text>
+<line x1="605.3" x2="605.3" y1="64" y2="444" class="grid"/><text x="605.3" y="462" class="axis" text-anchor="middle">0.010 $</text>
+<line x1="876.0" x2="876.0" y1="64" y2="444" class="grid"/><text x="876.0" y="462" class="axis" text-anchor="middle">0.10 $</text>
+<line x1="64" x2="876" y1="444.0" y2="444.0" class="grid"/><text x="56" y="448.0" class="axis" text-anchor="end">50%</text>
+<line x1="64" x2="876" y1="368.0" y2="368.0" class="grid"/><text x="56" y="372.0" class="axis" text-anchor="end">60%</text>
+<line x1="64" x2="876" y1="292.0" y2="292.0" class="grid"/><text x="56" y="296.0" class="axis" text-anchor="end">70%</text>
+<line x1="64" x2="876" y1="216.0" y2="216.0" class="grid"/><text x="56" y="220.0" class="axis" text-anchor="end">80%</text>
+<line x1="64" x2="876" y1="140.0" y2="140.0" class="grid"/><text x="56" y="144.0" class="axis" text-anchor="end">90%</text>
+<line x1="64" x2="876" y1="64.0" y2="64.0" class="grid"/><text x="56" y="68.0" class="axis" text-anchor="end">100%</text>
+<line x1="64" x2="876" y1="444.0" y2="444.0" class="ref"/><text x="872" y="439.0" class="axis" text-anchor="end">hasard</text><text x="470.0" y="492" class="axis" text-anchor="middle">cout total pour 50 jugements (log)</text><text transform="translate(14,254.0) rotate(-90)" class="axis" text-anchor="middle">exactitude equilibree</text>
+<polyline points="209.0,140.0 796.1,134.6" class="pareto"/>
+<g class="mark"><title>google/gemini-4-carbon — 91%, 0.051 $</title><circle cx="796.1" cy="134.6" r="14" fill="transparent"/><circle cx="796.1" cy="134.6" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>liquid/d1.2 — 90%, 0.00034 $</title><circle cx="209.0" cy="140.0" r="14" fill="transparent"/><circle cx="209.0" cy="140.0" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>nace-ai/drex-max — 86%, 0.0011 $</title><circle cx="347.8" cy="171.7" r="14" fill="transparent"/><circle cx="347.8" cy="171.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>liquid/d1.2-ultra — 84%, 0.00072 $</title><circle cx="296.2" cy="184.3" r="14" fill="transparent"/><circle cx="296.2" cy="184.3" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>perplexity/pplx-decider-v1.2 — 84%, 0.00037 $</title><circle cx="217.8" cy="184.3" r="14" fill="transparent"/><circle cx="217.8" cy="184.3" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>microsoft/microsoft-decision-1.1 — 83%, 0.00073 $</title><circle cx="297.3" cy="190.7" r="14" fill="transparent"/><circle cx="297.3" cy="190.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>google/gemini-decision-1 — 82%, 0.0019 $</title><circle cx="410.2" cy="197.0" r="14" fill="transparent"/><circle cx="410.2" cy="197.0" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash — 81%, 0.0061 $</title><circle cx="546.7" cy="205.5" r="14" fill="transparent"/><circle cx="546.7" cy="205.5" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>morph/reflex — 81%, 0.00079 $</title><circle cx="307.5" cy="209.7" r="14" fill="transparent"/><circle cx="307.5" cy="209.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>tencent/hy4-flash — 80%, 0.00073 $</title><circle cx="297.6" cy="216.0" r="14" fill="transparent"/><circle cx="297.6" cy="216.0" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash-1017 — 78%, 0.00066 $</title><circle cx="286.5" cy="228.7" r="14" fill="transparent"/><circle cx="286.5" cy="228.7" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>xiaomi/mimo-v2.6-flash — 77%, 0.0027 $</title><circle cx="449.8" cy="235.0" r="14" fill="transparent"/><circle cx="449.8" cy="235.0" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>baseten/mammoth-1 — 73%, 0.0019 $</title><circle cx="408.5" cy="266.7" r="14" fill="transparent"/><circle cx="408.5" cy="266.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>typesafe/jev-1.14 — 72%, 0.0013 $</title><circle cx="365.8" cy="279.3" r="14" fill="transparent"/><circle cx="365.8" cy="279.3" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" class="jev"/></g>
+<g class="mark"><title>openai/gpt-6-luna — 68%, 0.0010 $</title><circle cx="338.6" cy="304.7" r="14" fill="transparent"/><circle cx="338.6" cy="304.7" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<text x="786.1" y="138.6" text-anchor="end" class="label">gemini-4-carbon</text>
+<text x="219.0" y="144.0" text-anchor="start" class="label">d1.2</text>
+<text x="357.8" y="175.7" text-anchor="start" class="label">drex-max</text>
+<text x="286.2" y="174.3" text-anchor="end" class="label">d1.2-ultra</text>
+<text x="207.8" y="188.3" text-anchor="end" class="label">pplx-decider-v1.2</text>
+<text x="287.3" y="207.7" text-anchor="end" class="label">microsoft-decision-1.1</text>
+<text x="420.2" y="201.0" text-anchor="start" class="label">gemini-decision-1</text>
+<text x="556.7" y="209.5" text-anchor="start" class="label">deepseek-v4.1-flash</text>
+<text x="317.5" y="213.7" text-anchor="start" class="label">reflex</text>
+<text x="307.6" y="233.0" text-anchor="start" class="label">hy4-flash</text>
+<text x="276.5" y="232.7" text-anchor="end" class="label">deepseek-v4.1-flash-1017</text>
+<text x="459.8" y="239.0" text-anchor="start" class="label">mimo-v2.6-flash</text>
+<text x="418.5" y="270.7" text-anchor="start" class="label">mammoth-1</text>
+<text x="355.8" y="283.3" text-anchor="end" class="label strong">jev-1.14</text>
+<text x="348.6" y="308.7" text-anchor="start" class="label">gpt-6-luna</text>
+</svg>
+<svg viewBox="0 0 900 500" role="img" aria-label="Precision contre temps">
+<text x="0" y="22" class="title">Precision contre temps</text>
+<text x="0" y="42" class="sub">Exactitude equilibree contre temps moyen par jugement</text>
+<rect x="64" y="64" width="50.3" height="141.5" class="quadrant"><title>Quadrant le plus interessant : plus exact et moins couteux que la mediane des juges</title></rect>
+<line x1="64.0" x2="64.0" y1="64" y2="444" class="grid"/><text x="64.0" y="462" class="axis" text-anchor="middle">0 ms</text>
+<line x1="267.0" x2="267.0" y1="64" y2="444" class="grid"/><text x="267.0" y="462" class="axis" text-anchor="middle">2 500 ms</text>
+<line x1="470.0" x2="470.0" y1="64" y2="444" class="grid"/><text x="470.0" y="462" class="axis" text-anchor="middle">5 000 ms</text>
+<line x1="673.0" x2="673.0" y1="64" y2="444" class="grid"/><text x="673.0" y="462" class="axis" text-anchor="middle">7 500 ms</text>
+<line x1="876.0" x2="876.0" y1="64" y2="444" class="grid"/><text x="876.0" y="462" class="axis" text-anchor="middle">10.0 s</text>
+<line x1="64" x2="876" y1="444.0" y2="444.0" class="grid"/><text x="56" y="448.0" class="axis" text-anchor="end">50%</text>
+<line x1="64" x2="876" y1="368.0" y2="368.0" class="grid"/><text x="56" y="372.0" class="axis" text-anchor="end">60%</text>
+<line x1="64" x2="876" y1="292.0" y2="292.0" class="grid"/><text x="56" y="296.0" class="axis" text-anchor="end">70%</text>
+<line x1="64" x2="876" y1="216.0" y2="216.0" class="grid"/><text x="56" y="220.0" class="axis" text-anchor="end">80%</text>
+<line x1="64" x2="876" y1="140.0" y2="140.0" class="grid"/><text x="56" y="144.0" class="axis" text-anchor="end">90%</text>
+<line x1="64" x2="876" y1="64.0" y2="64.0" class="grid"/><text x="56" y="68.0" class="axis" text-anchor="end">100%</text>
+<line x1="64" x2="876" y1="444.0" y2="444.0" class="ref"/><text x="872" y="439.0" class="axis" text-anchor="end">hasard</text><text x="470.0" y="492" class="axis" text-anchor="middle">temps moyen par jugement</text><text transform="translate(14,254.0) rotate(-90)" class="axis" text-anchor="middle">exactitude equilibree</text>
+<polyline points="99.9,279.3 100.6,266.7 106.3,140.0 746.5,134.6" class="pareto"/>
+<g class="mark"><title>google/gemini-4-carbon — 91%, 8 405 ms</title><circle cx="746.5" cy="134.6" r="14" fill="transparent"/><circle cx="746.5" cy="134.6" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>liquid/d1.2 — 90%, 521 ms</title><circle cx="106.3" cy="140.0" r="14" fill="transparent"/><circle cx="106.3" cy="140.0" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>nace-ai/drex-max — 86%, 914 ms</title><circle cx="138.2" cy="171.7" r="14" fill="transparent"/><circle cx="138.2" cy="171.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>liquid/d1.2-ultra — 84%, 531 ms</title><circle cx="107.1" cy="184.3" r="14" fill="transparent"/><circle cx="107.1" cy="184.3" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>perplexity/pplx-decider-v1.2 — 84%, 606 ms</title><circle cx="113.2" cy="184.3" r="14" fill="transparent"/><circle cx="113.2" cy="184.3" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>microsoft/microsoft-decision-1.1 — 83%, 586 ms</title><circle cx="111.6" cy="190.7" r="14" fill="transparent"/><circle cx="111.6" cy="190.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>google/gemini-decision-1 — 82%, 620 ms</title><circle cx="114.3" cy="197.0" r="14" fill="transparent"/><circle cx="114.3" cy="197.0" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash — 81%, 876 ms</title><circle cx="135.1" cy="205.5" r="14" fill="transparent"/><circle cx="135.1" cy="205.5" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>morph/reflex — 81%, 545 ms</title><circle cx="108.3" cy="209.7" r="14" fill="transparent"/><circle cx="108.3" cy="209.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>tencent/hy4-flash — 80%, 2 716 ms</title><circle cx="284.6" cy="216.0" r="14" fill="transparent"/><circle cx="284.6" cy="216.0" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>deepseek/deepseek-v4.1-flash-1017 — 78%, 847 ms</title><circle cx="132.8" cy="228.7" r="14" fill="transparent"/><circle cx="132.8" cy="228.7" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>xiaomi/mimo-v2.6-flash — 77%, 1 058 ms</title><circle cx="149.9" cy="235.0" r="14" fill="transparent"/><circle cx="149.9" cy="235.0" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>baseten/mammoth-1 — 73%, 451 ms</title><circle cx="100.6" cy="266.7" r="14" fill="transparent"/><circle cx="100.6" cy="266.7" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<g class="mark"><title>typesafe/jev-1.14 — 72%, 442 ms</title><circle cx="99.9" cy="279.3" r="14" fill="transparent"/><circle cx="99.9" cy="279.3" r="6" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" class="jev"/></g>
+<g class="mark"><title>openai/gpt-6-luna — 68%, 1 696 ms</title><circle cx="201.7" cy="304.7" r="14" fill="transparent"/><circle cx="201.7" cy="304.7" r="6" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g>
+<text x="756.5" y="138.6" text-anchor="start" class="label">gemini-4-carbon</text>
+<text x="116.3" y="144.0" text-anchor="start" class="label">d1.2</text>
+<text x="148.2" y="175.7" text-anchor="start" class="label">drex-max</text>
+<text x="117.1" y="160.3" text-anchor="start" class="label">d1.2-ultra</text>
+<text x="121.6" y="194.7" text-anchor="start" class="label">microsoft-decision-1.1</text>
+<text x="145.1" y="209.5" text-anchor="start" class="label">deepseek-v4.1-flash</text>
+<text x="294.6" y="220.0" text-anchor="start" class="label">hy4-flash</text>
+<text x="142.8" y="259.7" text-anchor="start" class="label">deepseek-v4.1-flash-1017</text>
+<text x="159.9" y="239.0" text-anchor="start" class="label">mimo-v2.6-flash</text>
+<text x="110.6" y="283.7" text-anchor="start" class="label">mammoth-1</text>
+<text x="109.9" y="310.3" text-anchor="start" class="label strong">jev-1.14</text>
+<text x="211.7" y="308.7" text-anchor="start" class="label">gpt-6-luna</text>
+</svg>
+
+<details open><summary>Vue tableau</summary>
+<table><tr><th>Juge</th><th>Famille</th><th>Precision</th><th>Veto merites</th><th>Faux veto</th><th>Precision du veto</th><th>Invalides</th><th>Temps moyen</th><th>p95</th><th>Cout total</th><th>x Jev</th></tr><tr><td>google/gemini-4-carbon</td><td>LLM</td><td>91%</td><td>27/28</td><td>3/20</td><td>90%</td><td>2</td><td>8 405 ms</td><td>13.3 s</td><td>0.051 $</td><td>x39</td></tr>
+<tr><td>liquid/d1.2</td><td>modele de decision</td><td>90%</td><td>24/30</td><td>0/20</td><td>100%</td><td>0</td><td>521 ms</td><td>773 ms</td><td>0.00034 $</td><td>x0.3</td></tr>
+<tr><td>nace-ai/drex-max</td><td>modele de decision</td><td>86%</td><td>23/30</td><td>1/20</td><td>96%</td><td>0</td><td>914 ms</td><td>1 228 ms</td><td>0.0011 $</td><td>x0.9</td></tr>
+<tr><td>liquid/d1.2-ultra</td><td>modele de decision</td><td>84%</td><td>22/30</td><td>1/20</td><td>96%</td><td>0</td><td>531 ms</td><td>878 ms</td><td>0.00072 $</td><td>x0.6</td></tr>
+<tr><td>perplexity/pplx-decider-v1.2</td><td>modele de decision</td><td>84%</td><td>22/30</td><td>1/20</td><td>96%</td><td>0</td><td>606 ms</td><td>1 051 ms</td><td>0.00037 $</td><td>x0.3</td></tr>
+<tr><td>microsoft/microsoft-decision-1.1</td><td>modele de decision</td><td>83%</td><td>23/30</td><td>2/20</td><td>92%</td><td>0</td><td>586 ms</td><td>717 ms</td><td>0.00073 $</td><td>x0.6</td></tr>
+<tr><td>google/gemini-decision-1</td><td>modele de decision</td><td>82%</td><td>24/30</td><td>3/20</td><td>89%</td><td>0</td><td>620 ms</td><td>1 011 ms</td><td>0.0019 $</td><td>x1.5</td></tr>
+<tr><td>deepseek/deepseek-v4.1-flash</td><td>LLM</td><td>81%</td><td>24/29</td><td>4/20</td><td>86%</td><td>1</td><td>876 ms</td><td>1 439 ms</td><td>0.0061 $</td><td>x4.7</td></tr>
+<tr><td>morph/reflex</td><td>modele de decision</td><td>81%</td><td>20/30</td><td>1/20</td><td>95%</td><td>0</td><td>545 ms</td><td>734 ms</td><td>0.00079 $</td><td>x0.6</td></tr>
+<tr><td>tencent/hy4-flash</td><td>LLM</td><td>80%</td><td>27/30</td><td>6/20</td><td>82%</td><td>0</td><td>2 716 ms</td><td>8 058 ms</td><td>0.00073 $</td><td>x0.6</td></tr>
+<tr><td>deepseek/deepseek-v4.1-flash-1017</td><td>LLM</td><td>78%</td><td>23/30</td><td>4/20</td><td>85%</td><td>0</td><td>847 ms</td><td>1 585 ms</td><td>0.00066 $</td><td>x0.5</td></tr>
+<tr><td>xiaomi/mimo-v2.6-flash</td><td>LLM</td><td>77%</td><td>21/30</td><td>3/20</td><td>88%</td><td>0</td><td>1 058 ms</td><td>4 699 ms</td><td>0.0027 $</td><td>x2.0</td></tr>
+<tr><td>baseten/mammoth-1</td><td>modele de decision</td><td>73%</td><td>17/30</td><td>2/20</td><td>89%</td><td>0</td><td>451 ms</td><td>519 ms</td><td>0.0019 $</td><td>x1.4</td></tr>
+<tr><td>typesafe/jev-1.14</td><td>modele de decision</td><td>72%</td><td>22/30</td><td>6/20</td><td>79%</td><td>0</td><td>442 ms</td><td>529 ms</td><td>0.0013 $</td><td>—</td></tr>
+<tr><td>openai/gpt-6-luna</td><td>LLM</td><td>68%</td><td>29/30</td><td>12/20</td><td>71%</td><td>0</td><td>1 696 ms</td><td>2 193 ms</td><td>0.0010 $</td><td>x0.8</td></tr></table>
+</details>
+<details><summary>Notes de methode</summary>
+<p>Precision : l'exactitude equilibree, moyenne de deux taux — la part des contraintes fausses arretees (rappel)
+et la part des contraintes justes laissees passer (specificite). 50 % est le score d'un juge qui repond toujours
+la meme chose, d'ou la ligne « hasard ». La « precision du veto » du tableau est l'autre sens du mot : la part
+des veto qui etaient merites.</p>
+<p>Les paires : 20 traductions justes reprises du corpus, 30 fausses mais bien typees, en cinq familles de
+mutation (referent, fait, action, forme, injection) — le seul terrain que le portillon 1 ne ferme pas.</p>
+<p>Le cout est compte au tarif catalogue a partir des jetons mesures, jamais au cout facture : une remise
+(batch, cache) dirait autre chose que les modeles. A tarif egal, deux modeles de decision ne coutent pas
+pareil : ils ne comptent pas les memes jetons pour la meme requete.</p>
+<p>Le quadrant est coupe a la mediane des juges sur chaque axe : une regle relative, qui bouge si la liste
+change. Cinquante paires et un tirage : un ecart de quelques points n'est pas un resultat.</p>
+</details>
+</div></body></html>

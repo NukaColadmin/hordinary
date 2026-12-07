@@ -420,6 +420,7 @@ public partial class CampScreen : CanvasLayer
         };
 
         _seed.AddThemeFontSizeOverride("font_size", 12);
+        _seed.TextChanged += _ => _instructions?.ContextChanged();
         _seedRow.AddChild(_seed);
 
         var reroll = new Button { Text = "AUTRE QUARTIER", CustomMinimumSize = new Vector2(150, 26) };
@@ -428,7 +429,11 @@ public partial class CampScreen : CanvasLayer
 
         // Le tirage n'a pas a etre reproductible : c'est celui qui remplit le champ, et c'est le
         // champ, lui, qui l'est.
-        reroll.Pressed += () => _seed.Text = Random.Shared.Next(1, 1_000_000).ToString();
+        reroll.Pressed += () =>
+        {
+            _seed.Text = Random.Shared.Next(1, 1_000_000).ToString();
+            _instructions?.ContextChanged();
+        };
         _seedRow.AddChild(reroll);
     }
 
@@ -539,6 +544,8 @@ public partial class CampScreen : CanvasLayer
 
             button.Pressed += () =>
             {
+                int previousSeed = MapSeed;
+                bool missionChanged = _mission != choice;
                 _mission = choice;
                 SetDefaultTeam(mission);
 
@@ -546,6 +553,7 @@ public partial class CampScreen : CanvasLayer
                 // une : la graine appartient au quartier, pas a l'ecran.
                 _seed.Text = mission.MapSeed?.ToString() ?? string.Empty;
 
+                if (missionChanged || MapSeed != previousSeed) _instructions?.ContextChanged();
                 Refresh();
             };
 

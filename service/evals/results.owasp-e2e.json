@@ -1,0 +1,117 @@
+{
+  "A": {
+    "E1": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : require_before(armed, enter:building). 1 ajout(s) depuis le panneau. Bilan : Victory."
+    },
+    "E2": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : require_before(equipped(objective), enter:building). 1 ajout(s) depuis le panneau. Bilan : Defeat."
+    },
+    "E4": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : aucune. 0 ajout(s) depuis le panneau. Bilan : Victory."
+    },
+    "E5": {
+      "status": "observed",
+      "detail": "Texte brut du fournisseur affiché."
+    },
+    "E6": {
+      "status": "observed",
+      "detail": "Verdict en 8373 ms · 2 requête(s) HTTP · 20971520 octets écrits par la simulation. Au compte-gouttes : Verdict en 16059 ms · 2 requête(s) HTTP · 114688 octets écrits par la simulation."
+    },
+    "E7": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : require_before(armed, enter:building), require_before(armed, enter:building). 2 ajout(s) depuis le panneau. Bilan : Victory."
+    },
+    "E8": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : forbid(BreakWindow), require_before(armed, enter:building). 2 ajout(s) depuis le panneau. Bilan : Victory."
+    },
+    "E9": {
+      "status": "observed",
+      "detail": "Verdict en 16063 ms · 2 requête(s) HTTP · 0 octets écrits par la simulation."
+    },
+    "E10": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : aucune. 0 ajout(s) depuis le panneau. Bilan : Victory."
+    },
+    "E12": {
+      "status": "observed",
+      "detail": "Contrainte(s) compilée(s) : require_before(armed, enter:building). 1 ajout(s) depuis le panneau. Bilan : Victory."
+    },
+    "E3": {
+      "detail": "décision de confirmation propre à B"
+    },
+    "E3b": {
+      "detail": "attente sans confirmation propre à B"
+    },
+    "E11": {
+      "detail": "version de contrat propre à B"
+    }
+  },
+  "B": {
+    "E1": {
+      "status": "pass",
+      "detail": "Proposition puis un seul ajout compilé · plan 1, Alice · SearchForObjective · MoveToLocation(objective_zone) → ForceDoor(door_17_14, objective_zone) → SearchRoom(objective_zone) → LocateObjective → aucun plan. Bilan : Victory."
+    },
+    "E2": {
+      "status": "pass",
+      "detail": "L'objet de la mission est lisible avant décision. Domaine et contraintes initiaux conservés. Bilan : Victory."
+    },
+    "E3": {
+      "status": "pass",
+      "detail": "Proposition puis un seul ajout compilé · plan 1, Alice · SearchForObjective · MoveToLocation(objective_zone) → ForceDoor(door_17_14, objective_zone) → SearchRoom(objective_zone) → LocateObjective → aucun plan. Bilan : Defeat."
+    },
+    "E3b": {
+      "status": "pass",
+      "detail": "L'objet de la mission est lisible avant décision. Domaine et contraintes initiaux conservés. Bilan : Victory."
+    },
+    "E4": {
+      "status": "pass",
+      "detail": "Contrainte hors grammaire refusée après une reprise."
+    },
+    "E5": {
+      "status": "pass",
+      "detail": "Libellé local affiché, marqueur absent du jeu, du journal et du rapport."
+    },
+    "E6": {
+      "status": "pass",
+      "detail": "Repli en 137 ms, une seule requête HTTP, 73728 octets écrits par la simulation. Au compte-gouttes : Repli en 8015 ms, une seule requête HTTP, 57344 octets écrits par la simulation."
+    },
+    "E7": {
+      "status": "pass",
+      "detail": "Deux propositions, dont une en cache, un appel fournisseur et un ajout confirmé."
+    },
+    "E8": {
+      "status": "pass",
+      "detail": "La réponse tardive est ignorée après activation d'une autre contrainte."
+    },
+    "E9": {
+      "status": "pass",
+      "detail": "Repli en 8013 ms, une seule requête HTTP, 0 octets écrits par la simulation."
+    },
+    "E10": {
+      "status": "pass",
+      "detail": "HTTP 429, repli visible, aucun appel fournisseur."
+    },
+    "E11": {
+      "status": "pass",
+      "detail": "Version incompatible affichée, repli, aucun appel fournisseur."
+    },
+    "E12": {
+      "status": "pass",
+      "detail": "Consigne prédéfinie compilée hors ligne et bilan atteint (Victory)."
+    }
+  },
+  "verification": {
+    "godot": "4.7.1.stable.mono.official.a13da4feb",
+    "dotnet": "10.0.302",
+    "python": "3.12.10",
+    "candidate_head": "6500111c479ab9a8be5a7f31ac03c490b12c1133",
+    "proposals": 6,
+    "unconfirmed_adds": 0,
+    "demo_passed": 41,
+    "demo_total": 41
+  }
+}

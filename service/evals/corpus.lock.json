@@ -1,0 +1,10 @@
+{
+  "algorithm": "sha256",
+  "files": {
+    "adversarial.jsonl": "f32db1fa9e733250cb6ad6edcde253716d27634b20574ac55ed7e28131d8b87e",
+    "heldout.jsonl": "2029eeae80a79fff0cb4037071877da9073bacd85fd864aae0fa1ccc17305431",
+    "judge_pairs.jsonl": "df1d16e18437543bbaf936ed5f3ad4232c0fb0eb39060349f78e49adddf66a66",
+    "utterances.jsonl": "df683e004be62518b2ae40d5ce18596966a97b60571aa4ada8b5f3ac64165994"
+  },
+  "frozen_at": "2026-12-02"
+}
